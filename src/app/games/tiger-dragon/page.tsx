@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState, useEffect } from 'react';
@@ -96,9 +95,16 @@ export default function TigerDragonPage() {
       setGameState('result');
 
       let result: string;
-      if (tCard.value > dCard.value) result = 'T';
-      else if (dCard.value > tCard.value) result = 'D';
-      else result = 'Tie';
+      if (tCard.value > dCard.value) {
+        result = 'T';
+        play('tiger_win');
+      } else if (dCard.value > tCard.value) {
+        result = 'D';
+        play('dragon_win');
+      } else {
+        result = 'Tie';
+        play('win'); // Generic win for tie
+      }
 
       if (selectedSide) {
         const isWin = (selectedSide === 'tiger' && result === 'T') || 
@@ -109,7 +115,8 @@ export default function TigerDragonPage() {
           const multiplier = selectedSide === 'tie' ? 9 : 2;
           const winAmount = betAmount * multiplier;
           addFunds(winAmount, 'win', 'Tiger vs Dragon');
-          play('win');
+          // General winning chime
+          setTimeout(() => play('win'), 500);
           toast({ title: "VICTORY!", description: `₹${winAmount} won on ${selectedSide.toUpperCase()}!` });
         } else {
           play('loss');
@@ -174,8 +181,8 @@ export default function TigerDragonPage() {
             {/* Tiger Side */}
             <div className="flex flex-col items-center gap-4">
               <motion.div 
-                animate={tigerCard && tigerCard.value > (dragonCard?.value || 0) ? { scale: [1, 1.1, 1] } : {}}
-                className={`text-3xl font-black italic tracking-tighter ${tigerCard && tigerCard.value > (dragonCard?.value || 0) ? 'text-primary drop-shadow-[0_0_10px_rgba(225,185,55,0.5)]' : 'text-muted-foreground'}`}
+                animate={tigerCard && tigerCard.value > (dragonCard?.value || 0) ? { scale: [1, 1.2, 1] } : {}}
+                className={`text-3xl font-black italic tracking-tighter transition-all duration-300 ${tigerCard && tigerCard.value > (dragonCard?.value || 0) ? 'text-primary drop-shadow-[0_0_20px_rgba(225,185,55,0.8)]' : 'text-muted-foreground'}`}
               >
                 TIGER 🐯
               </motion.div>
@@ -189,14 +196,14 @@ export default function TigerDragonPage() {
               >
                 <Swords className="w-16 h-16 text-primary opacity-30" />
               </motion.div>
-              <div className="text-5xl font-black text-white/5 tracking-widest">BATTLE</div>
+              <div className="text-5xl font-black text-white/5 tracking-widest uppercase">BATTLE</div>
             </div>
 
             {/* Dragon Side */}
             <div className="flex flex-col items-center gap-4">
               <motion.div 
-                animate={dragonCard && dragonCard.value > (tigerCard?.value || 0) ? { scale: [1, 1.1, 1] } : {}}
-                className={`text-3xl font-black italic tracking-tighter ${dragonCard && dragonCard.value > (tigerCard?.value || 0) ? 'text-accent drop-shadow-[0_0_10px_rgba(244,117,62,0.5)]' : 'text-muted-foreground'}`}
+                animate={dragonCard && dragonCard.value > (tigerCard?.value || 0) ? { scale: [1, 1.2, 1] } : {}}
+                className={`text-3xl font-black italic tracking-tighter transition-all duration-300 ${dragonCard && dragonCard.value > (tigerCard?.value || 0) ? 'text-accent drop-shadow-[0_0_20px_rgba(244,117,62,0.8)]' : 'text-muted-foreground'}`}
               >
                 🐉 DRAGON
               </motion.div>
@@ -211,7 +218,7 @@ export default function TigerDragonPage() {
                 key={i} 
                 initial={{ opacity: 0, scale: 0.5 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold border-2 ${h === 'T' ? 'bg-primary/20 border-primary text-primary' : h === 'D' ? 'bg-accent/20 border-accent text-accent' : 'bg-white/10 border-white/20 text-white'}`}
+                className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold border-2 ${h === 'T' ? 'bg-primary/20 border-primary text-primary shadow-[0_0_5px_rgba(225,185,55,0.4)]' : h === 'D' ? 'bg-accent/20 border-accent text-accent shadow-[0_0_5px_rgba(244,117,62,0.4)]' : 'bg-white/10 border-white/20 text-white'}`}
               >
                 {h}
               </motion.div>
@@ -355,10 +362,10 @@ function BetZone({ side, label, multiplier, color, isActive, onClick, disabled }
           animate={{ opacity: 1 }} 
         />
       )}
-      <div className="text-3xl sm:text-4xl font-black italic tracking-tighter group-hover:scale-110 transition-transform">{label}</div>
+      <div className="text-3xl sm:text-4xl font-black italic tracking-tighter group-hover:scale-110 transition-transform uppercase">{label}</div>
       <div className="text-[10px] font-bold tracking-widest opacity-60 uppercase">{multiplier} PAYOUT</div>
       {isActive && (
-        <Badge className="mt-2 bg-primary text-background font-black animate-bounce">BET PLACED</Badge>
+        <Badge className="mt-2 bg-primary text-background font-black animate-bounce shadow-lg">BET PLACED</Badge>
       )}
     </button>
   );
