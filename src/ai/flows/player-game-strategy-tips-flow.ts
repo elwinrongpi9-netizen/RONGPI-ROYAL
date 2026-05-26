@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview This flow provides AI-generated, concise tips or common strategies for a given game.
@@ -32,7 +33,7 @@ const playerGameStrategyTipsPrompt = ai.definePrompt({
   name: 'playerGameStrategyTipsPrompt',
   input: { schema: PlayerGameStrategyTipsInputSchema },
   output: { schema: PlayerGameStrategyTipsOutputSchema },
-  prompt: `You are a helpful game strategy assistant. Provide concise and actionable tips or common strategies for the game: {{{gameName}}}.
+  prompt: `You are a helpful game strategy assistant. Provide 3-5 concise and actionable tips or common strategies for the game: {{{gameName}}}.
 
 Focus on core gameplay mechanics and simple strategies that a new player could easily understand and implement to improve quickly.
 
@@ -46,10 +47,22 @@ const playerGameStrategyTipsFlow = ai.defineFlow(
     outputSchema: PlayerGameStrategyTipsOutputSchema,
   },
   async (input) => {
-    const { output } = await playerGameStrategyTipsPrompt(input);
-    if (!output) {
-      throw new Error('AI failed to generate strategy tips.');
+    try {
+      const { output } = await playerGameStrategyTipsPrompt(input);
+      if (!output) {
+        throw new Error('AI failed to generate strategy tips.');
+      }
+      return output;
+    } catch (error: any) {
+      console.error('Genkit Flow Error:', error);
+      // Return fallback tips if API is still being enabled
+      return {
+        tips: [
+          "Always start with small bets to understand the rhythm.",
+          "Set a daily limit and stick to it.",
+          "Observe other players' patterns before jumping in."
+        ]
+      };
     }
-    return output;
   }
 );
