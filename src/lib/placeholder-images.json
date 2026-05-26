@@ -1,3 +1,46 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "aviator-hero",
+      "description": "Red airplane taking off against a dark background",
+      "imageUrl": "https://picsum.photos/seed/aviator/800/400",
+      "imageHint": "airplane flight"
+    },
+    {
+      "id": "wingo-hero",
+      "description": "Colorful numbers and prediction charts",
+      "imageUrl": "https://picsum.photos/seed/wingo/800/400",
+      "imageHint": "lottery numbers"
+    },
+    {
+      "id": "tiger-dragon-hero",
+      "description": "Tiger and dragon fighting in traditional art style",
+      "imageUrl": "https://picsum.photos/seed/tigerdragon/800/400",
+      "imageHint": "tiger dragon"
+    },
+    {
+      "id": "fortune-spin-hero",
+      "description": "Glowing casino roulette wheel",
+      "imageUrl": "https://picsum.photos/seed/spin/800/400",
+      "imageHint": "roulette wheel"
+    },
+    {
+      "id": "mega-fishing-hero",
+      "description": "Underwater scene with exotic fish and bubbles",
+      "imageUrl": "https://picsum.photos/seed/fishing/800/400",
+      "imageHint": "underwater fish"
+    },
+    {
+      "id": "teen-patti-hero",
+      "description": "Poker cards and gambling chips on a green table",
+      "imageUrl": "https://picsum.photos/seed/teenpatti/800/400",
+      "imageHint": "poker cards"
+    },
+    {
+      "id": "casino-banner-1",
+      "description": "Luxury casino welcome bonus banner",
+      "imageUrl": "https://picsum.photos/seed/bonus/1200/400",
+      "imageHint": "casino luxury"
+    }
+  ]
 }
