@@ -7,9 +7,10 @@ import { useWallet } from '@/lib/wallet-context';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { motion, AnimatePresence } from 'framer-motion';
-import { History, Info, Swords, Trophy, Timer, ChevronRight } from 'lucide-react';
+import { History, Info, Swords, Trophy, Timer, Volume2, VolumeX } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { playerGameStrategyTips } from '@/ai/flows/player-game-strategy-tips-flow';
+import { useAudio } from '@/hooks/use-audio';
 
 type Card = {
   value: number;
@@ -27,6 +28,7 @@ const VALUES = [
 export default function TigerDragonPage() {
   const { mainBalance, deductFunds, addFunds } = useWallet();
   const { toast } = useToast();
+  const { play, stop, isMuted, toggleMute } = useAudio();
   
   const [gameState, setGameState] = useState<'idle' | 'betting' | 'dealing' | 'result'>('idle');
   const [timeLeft, setTimeLeft] = useState(15);
@@ -39,6 +41,9 @@ export default function TigerDragonPage() {
 
   useEffect(() => {
     playerGameStrategyTips({ gameName: 'Tiger vs Dragon' }).then(res => setTips(res.tips));
+    
+    // Start BGM on mount
+    play('bgm', true);
     
     const timer = setInterval(() => {
       setTimeLeft(prev => {
@@ -56,8 +61,11 @@ export default function TigerDragonPage() {
       });
     }, 1000);
 
-    return () => clearInterval(timer);
-  }, [gameState]);
+    return () => {
+      clearInterval(timer);
+      stop('bgm');
+    };
+  }, [gameState, play, stop]);
 
   const startNewRound = () => {
     setGameState('betting');
@@ -74,8 +82,8 @@ export default function TigerDragonPage() {
 
   const handleDraw = () => {
     setGameState('dealing');
+    play('deal');
     
-    // Simulate dealer delay
     setTimeout(() => {
       const tCard = getRandomCard();
       const dCard = getRandomCard();
@@ -98,8 +106,10 @@ export default function TigerDragonPage() {
           const multiplier = selectedSide === 'tie' ? 9 : 2;
           const winAmount = betAmount * multiplier;
           addFunds(winAmount, 'win', 'Tiger vs Dragon');
+          play('win');
           toast({ title: "VICTORY!", description: `₹${winAmount} won on ${selectedSide.toUpperCase()}!` });
         } else {
+          play('loss');
           toast({ title: "LOST", variant: "destructive" });
         }
       }
@@ -116,6 +126,7 @@ export default function TigerDragonPage() {
     
     if (deductFunds(betAmount, 'bet', 'Tiger vs Dragon')) {
       setSelectedSide(side);
+      play('bet');
       toast({ title: "Bet Placed", description: `₹${betAmount} on ${side.toUpperCase()}` });
     } else {
       toast({ title: "Insufficient Balance", variant: "destructive" });
@@ -129,6 +140,12 @@ export default function TigerDragonPage() {
       <main className="p-4 max-w-4xl mx-auto space-y-6">
         {/* Game Arena */}
         <div className="relative h-[300px] sm:h-[400px] rounded-3xl bg-[#0A0A0A] border border-white/5 overflow-hidden flex flex-col items-center justify-between p-8">
+          <div className="absolute top-4 left-4">
+            <Button variant="ghost" size="icon" onClick={toggleMute} className="text-white/40 hover:text-primary">
+              {isMuted ? <VolumeX size={20} /> : <Volume2 size={20} />}
+            </Button>
+          </div>
+          
           <div className="absolute top-4 right-4 flex items-center gap-2">
             <Timer className={`w-4 h-4 ${timeLeft <= 3 ? 'text-destructive animate-pulse' : 'text-primary'}`} />
             <span className={`font-bold ${timeLeft <= 3 ? 'text-destructive' : 'text-white'}`}>
@@ -170,7 +187,7 @@ export default function TigerDragonPage() {
           </div>
         </div>
 
-        {/* Betting Controls */}
+        {/* Betting Zones */}
         <div className="grid grid-cols-3 gap-4">
           <BetZone 
             side="tiger" 
@@ -201,7 +218,7 @@ export default function TigerDragonPage() {
           />
         </div>
 
-        {/* Chips / Amount Selection */}
+        {/* Amount Selection */}
         <div className="frosted-glass p-6 rounded-3xl border-white/10">
           <div className="flex items-center justify-between mb-4">
             <span className="text-xs font-bold text-muted-foreground uppercase">Select Bet Amount</span>

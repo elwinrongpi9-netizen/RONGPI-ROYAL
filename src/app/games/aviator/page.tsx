@@ -5,15 +5,17 @@ import React, { useState, useEffect, useRef } from 'react';
 import { WalletHeader } from '@/components/wallet-header';
 import { useWallet } from '@/lib/wallet-context';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plane, History, Info, Users, Settings2, Minus, Plus } from 'lucide-react';
+import { Plane, History, Info, Users, Settings2, Minus, Plus, Volume2, VolumeX } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { playerGameStrategyTips } from '@/ai/flows/player-game-strategy-tips-flow';
+import { useAudio } from '@/hooks/use-audio';
 
 export default function AviatorPage() {
   const { mainBalance, deductFunds, addFunds } = useWallet();
   const { toast } = useToast();
+  const { play, stop, isMuted, toggleMute } = useAudio();
+  
   const [multiplier, setMultiplier] = useState(1.00);
   const [gameState, setGameState] = useState<'idle' | 'running' | 'crashed'>('idle');
   const [betAmount, setBetAmount] = useState(10);
@@ -23,9 +25,13 @@ export default function AviatorPage() {
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
-    // Fetch AI tips on load
     playerGameStrategyTips({ gameName: 'Aviator' }).then(res => setTips(res.tips));
-  }, []);
+    play('bgm', true);
+    return () => {
+      stop('bgm');
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  }, [play, stop]);
 
   const startGame = () => {
     if (gameState === 'running') return;
@@ -34,8 +40,9 @@ export default function AviatorPage() {
       setCurrentBet(betAmount);
       setGameState('running');
       setMultiplier(1.00);
+      play('bet');
       
-      const crashPoint = Math.random() * 5 + 1.1; // Random crash between 1.1x and 6x
+      const crashPoint = Math.random() * 5 + 1.1; 
       
       intervalRef.current = setInterval(() => {
         setMultiplier(prev => {
@@ -43,6 +50,7 @@ export default function AviatorPage() {
           if (next >= crashPoint) {
             clearInterval(intervalRef.current!);
             setGameState('crashed');
+            play('crash');
             setHistory(h => [next, ...h].slice(0, 10));
             setCurrentBet(null);
             return next;
@@ -60,6 +68,7 @@ export default function AviatorPage() {
     
     const winAmount = currentBet * multiplier;
     addFunds(winAmount, 'win', 'Aviator');
+    play('win');
     setGameState('idle');
     clearInterval(intervalRef.current!);
     setCurrentBet(null);
@@ -77,7 +86,13 @@ export default function AviatorPage() {
       <main className="p-4 max-w-4xl mx-auto">
         {/* Game Area */}
         <div className="relative h-[300px] sm:h-[400px] rounded-3xl bg-[#0F0F0F] border border-white/5 overflow-hidden flex flex-col items-center justify-center">
-          <div className="absolute top-4 left-4 flex gap-2">
+          <div className="absolute top-4 left-4">
+            <Button variant="ghost" size="icon" onClick={toggleMute} className="text-white/40 hover:text-primary">
+              {isMuted ? <VolumeX size={20} /> : <Volume2 size={20} />}
+            </Button>
+          </div>
+
+          <div className="absolute top-4 right-4 flex gap-2">
             {history.map((h, i) => (
               <span key={i} className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${h > 2 ? 'bg-primary text-background' : 'bg-secondary text-primary'}`}>
                 {h.toFixed(2)}x
@@ -97,7 +112,6 @@ export default function AviatorPage() {
             </motion.div>
           </AnimatePresence>
 
-          {/* Plane Animation */}
           {gameState === 'running' && (
             <motion.div
               animate={{
