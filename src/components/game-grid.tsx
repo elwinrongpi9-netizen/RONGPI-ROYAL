@@ -82,7 +82,7 @@ export function GameGrid() {
             <Card className="group relative overflow-hidden frosted-glass border-white/5 h-48 sm:h-64 cursor-pointer">
               <div className="absolute inset-0 z-0">
                 <Image
-                  src={game.image || ''}
+                  src={game.image || `https://picsum.photos/seed/${game.id}/600/400`}
                   alt={game.title}
                   fill
                   className="object-cover transition-transform duration-500 group-hover:scale-110 opacity-40 group-hover:opacity-60"

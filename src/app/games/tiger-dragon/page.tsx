@@ -1,0 +1,310 @@
+
+"use client"
+
+import React, { useState, useEffect } from 'react';
+import { WalletHeader } from '@/components/wallet-header';
+import { useWallet } from '@/lib/wallet-context';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { motion, AnimatePresence } from 'framer-motion';
+import { History, Info, Swords, Trophy, Timer, ChevronRight } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { playerGameStrategyTips } from '@/ai/flows/player-game-strategy-tips-flow';
+
+type Card = {
+  value: number;
+  suit: string;
+  label: string;
+};
+
+const SUITS = ['♠', '♣', '♥', '♦'];
+const VALUES = [
+  { v: 1, l: 'A' }, { v: 2, l: '2' }, { v: 3, l: '3' }, { v: 4, l: '4' }, 
+  { v: 5, l: '5' }, { v: 6, l: '6' }, { v: 7, l: '7' }, { v: 8, l: '8' }, 
+  { v: 9, l: '9' }, { v: 10, l: '10' }, { v: 11, l: 'J' }, { v: 12, l: 'Q' }, { v: 13, l: 'K' }
+];
+
+export default function TigerDragonPage() {
+  const { mainBalance, deductFunds, addFunds } = useWallet();
+  const { toast } = useToast();
+  
+  const [gameState, setGameState] = useState<'idle' | 'betting' | 'dealing' | 'result'>('idle');
+  const [timeLeft, setTimeLeft] = useState(15);
+  const [betAmount, setBetAmount] = useState(10);
+  const [selectedSide, setSelectedSide] = useState<'tiger' | 'dragon' | 'tie' | null>(null);
+  const [tigerCard, setTigerCard] = useState<Card | null>(null);
+  const [dragonCard, setDragonCard] = useState<Card | null>(null);
+  const [history, setHistory] = useState<string[]>([]);
+  const [tips, setTips] = useState<string[]>([]);
+
+  useEffect(() => {
+    playerGameStrategyTips({ gameName: 'Tiger vs Dragon' }).then(res => setTips(res.tips));
+    
+    const timer = setInterval(() => {
+      setTimeLeft(prev => {
+        if (prev <= 1) {
+          if (gameState === 'idle' || gameState === 'result') {
+            startNewRound();
+            return 15;
+          }
+          if (gameState === 'betting') {
+            handleDraw();
+            return 5; // Result display time
+          }
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [gameState]);
+
+  const startNewRound = () => {
+    setGameState('betting');
+    setTigerCard(null);
+    setDragonCard(null);
+    setSelectedSide(null);
+  };
+
+  const getRandomCard = (): Card => {
+    const valObj = VALUES[Math.floor(Math.random() * VALUES.length)];
+    const suit = SUITS[Math.floor(Math.random() * SUITS.length)];
+    return { value: valObj.v, label: valObj.l, suit };
+  };
+
+  const handleDraw = () => {
+    setGameState('dealing');
+    
+    // Simulate dealer delay
+    setTimeout(() => {
+      const tCard = getRandomCard();
+      const dCard = getRandomCard();
+      
+      setTigerCard(tCard);
+      setDragonCard(dCard);
+      setGameState('result');
+
+      let result: string;
+      if (tCard.value > dCard.value) result = 'T';
+      else if (dCard.value > tCard.value) result = 'D';
+      else result = 'Tie';
+
+      if (selectedSide) {
+        const isWin = (selectedSide === 'tiger' && result === 'T') || 
+                      (selectedSide === 'dragon' && result === 'D') || 
+                      (selectedSide === 'tie' && result === 'Tie');
+
+        if (isWin) {
+          const multiplier = selectedSide === 'tie' ? 9 : 2;
+          const winAmount = betAmount * multiplier;
+          addFunds(winAmount, 'win', 'Tiger vs Dragon');
+          toast({ title: "VICTORY!", description: `₹${winAmount} won on ${selectedSide.toUpperCase()}!` });
+        } else {
+          toast({ title: "LOST", variant: "destructive" });
+        }
+      }
+
+      setHistory(prev => [result, ...prev].slice(0, 12));
+    }, 1500);
+  };
+
+  const placeBet = (side: 'tiger' | 'dragon' | 'tie') => {
+    if (gameState !== 'betting' || timeLeft <= 2) {
+      toast({ title: "Betting Locked", variant: "destructive" });
+      return;
+    }
+    
+    if (deductFunds(betAmount, 'bet', 'Tiger vs Dragon')) {
+      setSelectedSide(side);
+      toast({ title: "Bet Placed", description: `₹${betAmount} on ${side.toUpperCase()}` });
+    } else {
+      toast({ title: "Insufficient Balance", variant: "destructive" });
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-background pb-20">
+      <WalletHeader />
+      
+      <main className="p-4 max-w-4xl mx-auto space-y-6">
+        {/* Game Arena */}
+        <div className="relative h-[300px] sm:h-[400px] rounded-3xl bg-[#0A0A0A] border border-white/5 overflow-hidden flex flex-col items-center justify-between p-8">
+          <div className="absolute top-4 right-4 flex items-center gap-2">
+            <Timer className={`w-4 h-4 ${timeLeft <= 3 ? 'text-destructive animate-pulse' : 'text-primary'}`} />
+            <span className={`font-bold ${timeLeft <= 3 ? 'text-destructive' : 'text-white'}`}>
+              {gameState === 'betting' ? `Betting: ${timeLeft}s` : 'Dealing...'}
+            </span>
+          </div>
+
+          {/* Table Surface */}
+          <div className="w-full flex justify-between items-center flex-1 max-w-2xl">
+            {/* Tiger Side */}
+            <div className="flex flex-col items-center gap-4">
+              <div className={`text-2xl font-black italic tracking-tighter ${tigerCard && tigerCard.value > (dragonCard?.value || 0) ? 'text-primary' : 'text-muted-foreground'}`}>
+                TIGER
+              </div>
+              <CardDisplay card={tigerCard} side="tiger" />
+            </div>
+
+            <div className="flex flex-col items-center gap-2">
+              <Swords className="w-12 h-12 text-primary opacity-20" />
+              <div className="text-4xl font-black text-white/10">VS</div>
+            </div>
+
+            {/* Dragon Side */}
+            <div className="flex flex-col items-center gap-4">
+              <div className={`text-2xl font-black italic tracking-tighter ${dragonCard && dragonCard.value > (tigerCard?.value || 0) ? 'text-accent' : 'text-muted-foreground'}`}>
+                DRAGON
+              </div>
+              <CardDisplay card={dragonCard} side="dragon" />
+            </div>
+          </div>
+
+          {/* History Strip */}
+          <div className="w-full flex gap-2 justify-center mt-4">
+            {history.map((h, i) => (
+              <div key={i} className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold border ${h === 'T' ? 'bg-primary/20 border-primary text-primary' : h === 'D' ? 'bg-accent/20 border-accent text-accent' : 'bg-white/10 border-white/20 text-white'}`}>
+                {h}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Betting Controls */}
+        <div className="grid grid-cols-3 gap-4">
+          <BetZone 
+            side="tiger" 
+            label="TIGER" 
+            multiplier="2x" 
+            color="bg-primary/10 border-primary/40 text-primary" 
+            isActive={selectedSide === 'tiger'}
+            onClick={() => placeBet('tiger')}
+            disabled={gameState !== 'betting'}
+          />
+          <BetZone 
+            side="tie" 
+            label="TIE" 
+            multiplier="9x" 
+            color="bg-white/5 border-white/10 text-white" 
+            isActive={selectedSide === 'tie'}
+            onClick={() => placeBet('tie')}
+            disabled={gameState !== 'betting'}
+          />
+          <BetZone 
+            side="dragon" 
+            label="DRAGON" 
+            multiplier="2x" 
+            color="bg-accent/10 border-accent/40 text-accent" 
+            isActive={selectedSide === 'dragon'}
+            onClick={() => placeBet('dragon')}
+            disabled={gameState !== 'betting'}
+          />
+        </div>
+
+        {/* Chips / Amount Selection */}
+        <div className="frosted-glass p-6 rounded-3xl border-white/10">
+          <div className="flex items-center justify-between mb-4">
+            <span className="text-xs font-bold text-muted-foreground uppercase">Select Bet Amount</span>
+            <span className="text-primary font-bold">₹{betAmount}</span>
+          </div>
+          <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+            {[10, 50, 100, 500, 1000, 5000].map(amt => (
+              <Button 
+                key={amt} 
+                variant={betAmount === amt ? 'default' : 'outline'}
+                className={`rounded-xl h-12 font-bold ${betAmount === amt ? 'bg-primary text-background' : 'border-white/5'}`}
+                onClick={() => setBetAmount(amt)}
+              >
+                ₹{amt}
+              </Button>
+            ))}
+          </div>
+        </div>
+
+        {/* AI Tips */}
+        <div className="frosted-glass p-6 rounded-3xl border-white/10">
+          <h3 className="text-sm font-bold text-primary mb-4 flex items-center gap-2">
+            <Info className="w-4 h-4" /> MASTER STRATEGY
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {tips.length > 0 ? tips.map((tip, i) => (
+              <div key={i} className="flex gap-3 items-start p-3 rounded-2xl bg-white/5">
+                <div className="w-2 h-2 rounded-full bg-primary mt-1.5 shrink-0" />
+                <p className="text-xs text-muted-foreground">{tip}</p>
+              </div>
+            )) : (
+              <div className="col-span-2 text-center text-xs text-muted-foreground animate-pulse py-4">
+                Consulting the AI Oracle...
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function CardDisplay({ card, side }: { card: Card | null, side: 'tiger' | 'dragon' }) {
+  return (
+    <div className="relative w-24 h-36 sm:w-32 sm:h-48 perspective-1000">
+      <AnimatePresence mode="wait">
+        {!card ? (
+          <motion.div 
+            key="back"
+            initial={{ rotateY: -180, opacity: 0 }}
+            animate={{ rotateY: 0, opacity: 1 }}
+            exit={{ rotateY: 180, opacity: 0 }}
+            className="absolute inset-0 rounded-xl border-2 border-primary/20 bg-gradient-to-br from-primary/20 to-background flex items-center justify-center shadow-2xl"
+          >
+            <div className="w-12 h-12 rounded-full border border-primary/30 flex items-center justify-center">
+              <span className="text-primary/40 font-black text-2xl">R</span>
+            </div>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="front"
+            initial={{ rotateY: 180, scale: 0.8 }}
+            animate={{ rotateY: 0, scale: 1 }}
+            className={`absolute inset-0 rounded-xl bg-white flex flex-col justify-between p-4 shadow-2xl shadow-primary/20 border-2 ${side === 'tiger' ? 'border-primary' : 'border-accent'}`}
+          >
+            <div className={`text-2xl sm:text-3xl font-bold ${['♥', '♦'].includes(card.suit) ? 'text-destructive' : 'text-black'}`}>
+              {card.label}
+              <div className="text-xl">{card.suit}</div>
+            </div>
+            <div className={`text-4xl sm:text-6xl self-center ${['♥', '♦'].includes(card.suit) ? 'text-destructive' : 'text-black opacity-10'}`}>
+              {card.suit}
+            </div>
+            <div className={`text-2xl sm:text-3xl font-bold self-end rotate-180 ${['♥', '♦'].includes(card.suit) ? 'text-destructive' : 'text-black'}`}>
+              {card.label}
+              <div className="text-xl">{card.suit}</div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function BetZone({ side, label, multiplier, color, isActive, onClick, disabled }: any) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      className={`relative h-32 sm:h-40 rounded-3xl border-2 flex flex-col items-center justify-center gap-1 transition-all group overflow-hidden ${color} ${isActive ? 'ring-4 ring-primary/40 border-primary scale-105' : 'opacity-60 hover:opacity-100'} ${disabled ? 'cursor-not-allowed grayscale' : 'cursor-pointer'}`}
+    >
+      {isActive && (
+        <motion.div 
+          layoutId="active-bet" 
+          className="absolute inset-0 bg-primary/10 -z-10" 
+          initial={{ opacity: 0 }} 
+          animate={{ opacity: 1 }} 
+        />
+      )}
+      <div className="text-2xl sm:text-4xl font-black italic tracking-tighter group-hover:scale-110 transition-transform">{label}</div>
+      <div className="text-xs font-bold tracking-widest opacity-60">{multiplier} PAY</div>
+      {isActive && (
+        <Badge className="mt-2 bg-primary text-background font-black">BET PLACED</Badge>
+      )}
+    </button>
+  );
+}
