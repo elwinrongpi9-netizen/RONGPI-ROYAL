@@ -7,10 +7,9 @@
  * - PersonalizedBonusGeneratorOutput - The return type for the generatePersonalizedBonus function.
  */
 
-import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
+import { ai } from '@/ai/genkit';
+import { z } from 'genkit';
 
-// Input Schema
 const PersonalizedBonusGeneratorInputSchema = z.object({
   userId: z.string().describe('The ID of the user for whom the bonus is generated.'),
   gamingPreferences: z
@@ -28,7 +27,6 @@ const PersonalizedBonusGeneratorInputSchema = z.object({
 });
 export type PersonalizedBonusGeneratorInput = z.infer<typeof PersonalizedBonusGeneratorInputSchema>;
 
-// Output Schema
 const PersonalizedBonusGeneratorOutputSchema = z.object({
   bonusTitle: z
     .string()
@@ -63,9 +61,10 @@ export async function generatePersonalizedBonus(
 
 const personalizedBonusPrompt = ai.definePrompt({
   name: 'personalizedBonusGeneratorPrompt',
-  input: {schema: PersonalizedBonusGeneratorInputSchema},
-  output: {schema: PersonalizedBonusGeneratorOutputSchema},
-  prompt: `You are an expert marketing agent for a premium online casino, RONGPI BETTING. Your goal is to create highly personalized and enticing bonus offers for players based on their gaming preferences and activity.\n\nConsider the following user data to craft an irresistible offer:\n\nUser ID: {{{userId}}}\nGaming Preferences: {{{gamingPreferences}}}\nRecent Activity Summary: {{{recentActivitySummary}}}\nCurrent VIP Level: {{{currentVipLevel}}}\nDays Since Last Bonus: {{{daysSinceLastBonus}}}\n\nBased on this information, generate a personalized bonus offer. The bonus should feel exclusive and be relevant to their play style and recent actions. Make sure the 'validUntil' date is in the near future (e.g., 7 days from now) to encourage quick action.\n\nExample of a good bonus:\nTitle: "Your Exclusive High-Roller Aviator Flight Boost!"\nDescription: "As a valued Platinum member who loves high-stakes action, we're offering you a 200% deposit match bonus up to $1000! Use it to conquer new heights in Aviator or try your luck on our exclusive VIP Wingo tables. This bonus is our way of saying thank you for your loyalty."\nCode: "VIPFLIGHT200"\nEligible Games: ["Aviator", "Wingo (VIP Tables)"]\nBonus Amount Description: "200% deposit match up to $1000"\nValid Until: "2024-07-25T23:59:59Z"\nCall To Action: "Claim your VIP bonus now and elevate your gaming experience!"\n\nEnsure the output is a valid JSON object matching the output schema.\n`,
+  model: 'googleai/gemini-1.5-flash',
+  input: { schema: PersonalizedBonusGeneratorInputSchema },
+  output: { schema: PersonalizedBonusGeneratorOutputSchema },
+  prompt: `You are an expert marketing agent for a premium online casino, RONGPI BETTING. Your goal is to create highly personalized and enticing bonus offers for players based on their gaming preferences and activity.\n\nConsider the following user data to craft an irresistible offer:\n\nUser ID: {{{userId}}}\nGaming Preferences: {{{gamingPreferences}}}\nRecent Activity Summary: {{{recentActivitySummary}}}\nCurrent VIP Level: {{{currentVipLevel}}}\nDays Since Last Bonus: {{{daysSinceLastBonus}}}\n\nBased on this information, generate a personalized bonus offer. The bonus should feel exclusive and be relevant to their play style and recent actions. Make sure the 'validUntil' date is in the near future (e.g., 7 days from now) to encourage quick action.\n`,
 });
 
 const personalizedBonusGeneratorFlow = ai.defineFlow(
@@ -74,8 +73,11 @@ const personalizedBonusGeneratorFlow = ai.defineFlow(
     inputSchema: PersonalizedBonusGeneratorInputSchema,
     outputSchema: PersonalizedBonusGeneratorOutputSchema,
   },
-  async input => {
-    const {output} = await personalizedBonusPrompt(input);
-    return output!;
+  async (input) => {
+    const { output } = await personalizedBonusPrompt(input);
+    if (!output) {
+      throw new Error('AI failed to generate personalized bonus.');
+    }
+    return output;
   }
 );

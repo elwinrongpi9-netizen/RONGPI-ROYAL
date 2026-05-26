@@ -7,8 +7,8 @@
  * - PlayerGameStrategyTipsOutput - The return type for the playerGameStrategyTips function.
  */
 
-import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
+import { ai } from '@/ai/genkit';
+import { z } from 'genkit';
 
 const PlayerGameStrategyTipsInputSchema = z.object({
   gameName: z.string().describe('The name of the game for which to generate tips.'),
@@ -30,8 +30,9 @@ export async function playerGameStrategyTips(
 
 const playerGameStrategyTipsPrompt = ai.definePrompt({
   name: 'playerGameStrategyTipsPrompt',
-  input: {schema: PlayerGameStrategyTipsInputSchema},
-  output: {schema: PlayerGameStrategyTipsOutputSchema},
+  model: 'googleai/gemini-1.5-flash',
+  input: { schema: PlayerGameStrategyTipsInputSchema },
+  output: { schema: PlayerGameStrategyTipsOutputSchema },
   prompt: `You are a helpful game strategy assistant. Provide concise and actionable tips or common strategies for the game: {{{gameName}}}.
 
 Focus on core gameplay mechanics and simple strategies that a new player could easily understand and implement to improve quickly.
@@ -45,8 +46,11 @@ const playerGameStrategyTipsFlow = ai.defineFlow(
     inputSchema: PlayerGameStrategyTipsInputSchema,
     outputSchema: PlayerGameStrategyTipsOutputSchema,
   },
-  async input => {
-    const {output} = await playerGameStrategyTipsPrompt(input);
-    return output!;
+  async (input) => {
+    const { output } = await playerGameStrategyTipsPrompt(input);
+    if (!output) {
+      throw new Error('AI failed to generate strategy tips.');
+    }
+    return output;
   }
 );
