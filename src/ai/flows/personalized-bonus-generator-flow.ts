@@ -9,6 +9,7 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
+import { gemini15Flash } from '@genkit-ai/google-genai';
 
 const PersonalizedBonusGeneratorInputSchema = z.object({
   userId: z.string().describe('The ID of the user for whom the bonus is generated.'),
@@ -61,7 +62,7 @@ export async function generatePersonalizedBonus(
 
 const personalizedBonusPrompt = ai.definePrompt({
   name: 'personalizedBonusGeneratorPrompt',
-  model: 'googleai/gemini-1.5-flash',
+  model: gemini15Flash,
   input: { schema: PersonalizedBonusGeneratorInputSchema },
   output: { schema: PersonalizedBonusGeneratorOutputSchema },
   prompt: `You are an expert marketing agent for a premium online casino, RONGPI BETTING. Your goal is to create highly personalized and enticing bonus offers for players based on their gaming preferences and activity.\n\nConsider the following user data to craft an irresistible offer:\n\nUser ID: {{{userId}}}\nGaming Preferences: {{{gamingPreferences}}}\nRecent Activity Summary: {{{recentActivitySummary}}}\nCurrent VIP Level: {{{currentVipLevel}}}\nDays Since Last Bonus: {{{daysSinceLastBonus}}}\n\nBased on this information, generate a personalized bonus offer. The bonus should feel exclusive and be relevant to their play style and recent actions. Make sure the 'validUntil' date is in the near future (e.g., 7 days from now) to encourage quick action.\n`,
