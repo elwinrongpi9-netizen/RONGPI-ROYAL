@@ -9,7 +9,6 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-import { gemini15Flash } from '@genkit-ai/google-genai';
 
 const AdminFairPlayAnalysisInputSchema = z.object({
   bettingLogs:
@@ -59,7 +58,6 @@ export async function adminFairPlayAnalysis(
 
 const prompt = ai.definePrompt({
   name: 'adminFairPlayAnalysisPrompt',
-  model: gemini15Flash,
   input: { schema: AdminFairPlayAnalysisInputSchema },
   output: { schema: AdminFairPlayAnalysisOutputSchema },
   prompt: `You are an AI Fair-Play Auditor for a betting platform. Your task is to analyze provided betting logs and game outcomes to assess game integrity and identify any suspicious activities or anomalies.

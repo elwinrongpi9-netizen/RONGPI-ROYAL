@@ -9,7 +9,6 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-import { gemini15Flash } from '@genkit-ai/google-genai';
 
 const PlayerGameStrategyTipsInputSchema = z.object({
   gameName: z.string().describe('The name of the game for which to generate tips.'),
@@ -31,7 +30,6 @@ export async function playerGameStrategyTips(
 
 const playerGameStrategyTipsPrompt = ai.definePrompt({
   name: 'playerGameStrategyTipsPrompt',
-  model: gemini15Flash,
   input: { schema: PlayerGameStrategyTipsInputSchema },
   output: { schema: PlayerGameStrategyTipsOutputSchema },
   prompt: `You are a helpful game strategy assistant. Provide concise and actionable tips or common strategies for the game: {{{gameName}}}.
