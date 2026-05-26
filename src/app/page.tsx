@@ -1,3 +1,4 @@
+
 import React from 'react';
 import { WalletHeader } from '@/components/wallet-header';
 import { GameGrid } from '@/components/game-grid';
@@ -6,12 +7,11 @@ import {
   Carousel,
   CarouselContent,
   CarouselItem,
-  CarouselNext,
-  CarouselPrevious,
 } from "@/components/ui/carousel";
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { TrendingUp, ShieldCheck, Zap, Gift, User } from 'lucide-react';
+import { TrendingUp, ShieldCheck, Zap, Gift, User, Trophy } from 'lucide-react';
+import { JackpotTimer } from '@/components/jackpot-timer';
 
 export default function Home() {
   const banners = PlaceHolderImages.filter(img => img.id === 'casino-banner-1');
@@ -20,28 +20,36 @@ export default function Home() {
     <div className="min-h-screen bg-background">
       <WalletHeader />
       
-      <main className="pb-20">
+      <main className="pb-24">
         {/* Banner Section */}
         <section className="px-4 py-6 max-w-7xl mx-auto">
           <Carousel className="w-full">
             <CarouselContent>
               {[1, 2, 3].map((i) => (
                 <CarouselItem key={i}>
-                  <div className="relative h-40 sm:h-64 rounded-2xl overflow-hidden border border-white/5 gold-glow">
+                  <div className="relative h-48 sm:h-72 rounded-2xl overflow-hidden border border-white/5 gold-glow">
                     <Image
-                      src={banners[0]?.imageUrl || ''}
+                      src={banners[0]?.imageUrl || 'https://picsum.photos/seed/bonus/1200/400'}
                       alt="Promotional Banner"
                       fill
                       className="object-cover"
+                      data-ai-hint="casino bonus"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-r from-background via-transparent to-transparent flex flex-col justify-center p-6 sm:p-10">
-                      <span className="text-primary font-bold text-xs sm:text-sm tracking-widest uppercase mb-2">Exclusive Offer</span>
-                      <h2 className="font-headline text-2xl sm:text-5xl font-bold text-white mb-4">
-                        GET 200% <br /> <span className="text-primary">WELCOME BONUS</span>
+                    <div className="absolute inset-0 bg-gradient-to-r from-background via-background/40 to-transparent flex flex-col justify-center p-6 sm:p-12">
+                      <span className="text-primary font-bold text-xs sm:text-sm tracking-widest uppercase mb-2 flex items-center gap-2">
+                        <Trophy className="w-4 h-4" /> 72-Hour Mega Event
+                      </span>
+                      <h2 className="font-headline text-3xl sm:text-5xl font-bold text-white mb-4 leading-tight">
+                        WIN ₹10,00,000 <br /> <span className="text-primary">GRAND PRIZE</span>
                       </h2>
-                      <Button className="w-fit bg-primary text-background hover:bg-primary/90 rounded-full px-8 py-6 font-bold shadow-lg shadow-primary/20">
-                        DEPOSIT NOW
-                      </Button>
+                      <div className="flex gap-4">
+                        <Button className="bg-primary text-background hover:bg-primary/90 rounded-full px-8 h-12 font-bold shadow-lg shadow-primary/20">
+                          JOIN NOW
+                        </Button>
+                        <div className="hidden sm:block">
+                          <JackpotTimer />
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </CarouselItem>
@@ -49,6 +57,11 @@ export default function Home() {
             </CarouselContent>
           </Carousel>
         </section>
+
+        {/* Mobile Jackpot Timer */}
+        <div className="sm:hidden px-4 mb-6">
+          <JackpotTimer />
+        </div>
 
         {/* Features Row */}
         <section className="px-4 max-w-7xl mx-auto grid grid-cols-4 gap-2 mb-8">
@@ -58,7 +71,7 @@ export default function Home() {
             { label: '24/7 Support', icon: TrendingUp },
             { label: 'Daily Bonus', icon: Gift },
           ].map((item, i) => (
-            <div key={i} className="flex flex-col items-center justify-center p-3 rounded-xl frosted-glass text-center">
+            <div key={i} className="flex flex-col items-center justify-center p-3 rounded-xl frosted-glass text-center border-white/5 hover:border-primary/20 transition-colors">
               <item.icon className="w-5 h-5 text-primary mb-1" />
               <span className="text-[10px] font-bold text-muted-foreground uppercase">{item.label}</span>
             </div>
@@ -73,26 +86,35 @@ export default function Home() {
 
         <GameGrid />
 
-        {/* Referral Preview */}
-        <section className="px-4 max-w-7xl mx-auto mt-8">
-          <div className="p-6 rounded-2xl bg-gradient-to-br from-primary/10 via-background to-background border border-primary/20 flex flex-col sm:flex-row items-center justify-between gap-6 overflow-hidden relative">
-            <div className="absolute -right-10 -bottom-10 opacity-10">
-              <Gift size={200} className="text-primary rotate-12" />
-            </div>
+        {/* Referral & 72 Hour Running Promo */}
+        <section className="px-4 max-w-7xl mx-auto mt-8 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="p-6 rounded-2xl bg-gradient-to-br from-primary/10 via-background to-background border border-primary/20 flex flex-col items-center sm:items-start justify-between gap-4 overflow-hidden relative">
             <div className="relative z-10 text-center sm:text-left">
-              <h3 className="font-headline text-2xl font-bold text-primary mb-2">REFER & EARN ₹500</h3>
+              <h3 className="font-headline text-2xl font-bold text-primary mb-2 uppercase tracking-tighter">72H Non-Stop Battle</h3>
+              <p className="text-muted-foreground text-sm max-w-md">
+                Keep playing to climb the global leaderboard. The top 10 players every 72 hours win exclusive luxury rewards.
+              </p>
+            </div>
+            <Button variant="outline" className="border-primary text-primary rounded-full px-8 font-bold hover:bg-primary hover:text-background transition-all">
+              LEADERBOARD
+            </Button>
+          </div>
+
+          <div className="p-6 rounded-2xl bg-gradient-to-br from-accent/10 via-background to-background border border-accent/20 flex flex-col items-center sm:items-start justify-between gap-4 overflow-hidden relative">
+            <div className="relative z-10 text-center sm:text-left">
+              <h3 className="font-headline text-2xl font-bold text-accent mb-2">REFER & EARN ₹500</h3>
               <p className="text-muted-foreground text-sm max-w-md">
                 Invite your friends to Rongpi Royal and get instant bonus for every referral deposit.
               </p>
             </div>
-            <Button variant="default" className="bg-primary text-background rounded-full px-8 font-bold hover:bg-primary/90">
+            <Button className="bg-accent text-background rounded-full px-8 font-bold hover:bg-accent/90">
               INVITE NOW
             </Button>
           </div>
         </section>
       </main>
 
-      {/* Bottom Nav Placeholder for mobile feel */}
+      {/* Bottom Nav */}
       <nav className="fixed bottom-0 left-0 right-0 h-16 frosted-glass border-t border-white/5 flex items-center justify-around z-50">
         <div className="flex flex-col items-center gap-1 text-primary">
           <Zap className="w-5 h-5" />
