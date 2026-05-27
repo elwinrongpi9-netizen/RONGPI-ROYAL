@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 
-type AudioType = 'bgm' | 'bet' | 'win' | 'loss' | 'deal' | 'crash' | 'tiger_win' | 'dragon_win' | 'flight' | 'tick';
+type AudioType = 'bgm' | 'bet' | 'win' | 'loss' | 'deal' | 'crash' | 'tiger_win' | 'dragon_win' | 'flight' | 'tick' | 'shoot' | 'splash';
 
 const SOUNDS: Record<AudioType, string> = {
   bgm: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3',
@@ -14,8 +14,10 @@ const SOUNDS: Record<AudioType, string> = {
   crash: 'https://assets.mixkit.co/active_storage/sfx/2510/2510-preview.mp3',
   tiger_win: 'https://assets.mixkit.co/active_storage/sfx/2529/2529-preview.mp3',
   dragon_win: 'https://assets.mixkit.co/active_storage/sfx/2530/2530-preview.mp3',
-  flight: 'https://assets.mixkit.co/active_storage/sfx/2567/2567-preview.mp3', // Smooth airplane engine sound
-  tick: 'https://assets.mixkit.co/active_storage/sfx/2572/2572-preview.mp3', // Ting sound for countdown
+  flight: 'https://assets.mixkit.co/active_storage/sfx/2567/2567-preview.mp3', 
+  tick: 'https://assets.mixkit.co/active_storage/sfx/2572/2572-preview.mp3',
+  shoot: 'https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3',
+  splash: 'https://assets.mixkit.co/active_storage/sfx/1113/1113-preview.mp3',
 };
 
 export function useAudio() {
