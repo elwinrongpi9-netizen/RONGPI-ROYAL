@@ -27,6 +27,7 @@ export type Transaction = {
   timestamp: any;
   status: 'pending' | 'completed' | 'failed';
   details?: string;
+  userId: string;
 };
 
 type ReferralRecord = {
@@ -43,6 +44,7 @@ type WalletContextType = {
   addFunds: (amount: number, type?: Transaction['type'], game?: string) => void;
   deductFunds: (amount: number, type?: Transaction['type'], game?: string) => boolean;
   withdrawFunds: (amount: number, withdrawDetails: any) => Promise<{ success: boolean; message: string }>;
+  updateTransactionStatus: (txId: string, status: 'completed' | 'failed') => Promise<void>;
   processReferral: (code: string) => Promise<{ success: boolean; message: string }>;
   vipLevel: number;
   inviteCode: string;
@@ -93,12 +95,10 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   }, [profile, profileLoading, userRef]);
 
   const addFunds = async (amount: number, type: Transaction['type'] = 'deposit', game?: string) => {
-    // Update Balance
     updateDoc(userRef, {
       mainBalance: increment(amount)
     });
 
-    // Log Transaction
     addDoc(collection(db, 'transactions'), {
       userId: MOCK_UID,
       type,
@@ -113,12 +113,10 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const deductFunds = (amount: number, type: Transaction['type'] = 'bet', game?: string) => {
     if ((profile?.mainBalance || 0) < amount) return false;
     
-    // Update Balance
     updateDoc(userRef, {
       mainBalance: increment(-amount)
     });
 
-    // Log Transaction
     addDoc(collection(db, 'transactions'), {
       userId: MOCK_UID,
       type,
@@ -136,12 +134,10 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       return { success: false, message: "Insufficient balance" };
     }
 
-    // Deduct funds immediately
     await updateDoc(userRef, {
       mainBalance: increment(-amount)
     });
 
-    // Format details based on method
     let displayDetails = "";
     if (withdrawDetails.upiId) {
       displayDetails = `UPI: ${withdrawDetails.upiId}`;
@@ -149,7 +145,6 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       displayDetails = `Bank: ${withdrawDetails.bankName} | A/C: ${withdrawDetails.accountNumber.slice(-4)}`;
     }
 
-    // Log Pending Withdrawal
     await addDoc(collection(db, 'transactions'), {
       userId: MOCK_UID,
       type: 'withdraw',
@@ -160,6 +155,11 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     });
     
     return { success: true, message: "Withdrawal request submitted! Processing takes 1-2 hours." };
+  };
+
+  const updateTransactionStatus = async (txId: string, status: 'completed' | 'failed') => {
+    const txRef = doc(db, 'transactions', txId);
+    await updateDoc(txRef, { status });
   };
 
   const processReferral = async (code: string) => {
@@ -177,7 +177,6 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     const uplineDoc = querySnapshot.docs[0];
     const uplineRef = doc(db, 'users', uplineDoc.id);
 
-    // Reward Upline
     updateDoc(uplineRef, {
       mainBalance: increment(500),
       referralHistory: arrayUnion({
@@ -188,7 +187,6 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       })
     });
 
-    // Log Upline's Transaction
     addDoc(collection(db, 'transactions'), {
       userId: uplineDoc.id,
       type: 'referral',
@@ -212,6 +210,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     addFunds,
     deductFunds,
     withdrawFunds,
+    updateTransactionStatus,
     processReferral,
     vipLevel: profile?.vipLevel || 1,
     inviteCode: profile?.inviteCode || '',
