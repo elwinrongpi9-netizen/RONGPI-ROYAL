@@ -6,7 +6,7 @@ import { WalletHeader } from '@/components/wallet-header';
 import { useWallet } from '@/lib/wallet-context';
 import { Button } from '@/components/ui/button';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Target, Info, Volume2, VolumeX, Zap, Coins, Waves, Anchor, Ship } from 'lucide-react';
+import { Target, Info, Volume2, VolumeX, Zap, Coins, Waves, Anchor, Ship, Crosshair } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { playerGameStrategyTips } from '@/ai/flows/player-game-strategy-tips-flow';
 import { useAudio } from '@/hooks/use-audio';
@@ -35,6 +35,8 @@ export default function MegaFishingPage() {
   const [tips, setTips] = useState<string[]>([]);
   const [isMounted, setIsMounted] = useState(false);
   const [sessionWager, setSessionWager] = useState(0);
+  const [rotation, setRotation] = useState(0);
+  const [mousePos, setMousePos] = useState({ x: 50, y: 50 });
 
   const containerRef = useRef<HTMLDivElement>(null);
   const heroImage = PlaceHolderImages.find(img => img.id === 'mega-fishing-hero');
@@ -76,26 +78,25 @@ export default function MegaFishingPage() {
           multiplier = 5;
         }
 
-        // Slower speed as requested
         const newFish: Fish = {
           id: Date.now() + Math.random(),
           type,
           x: -15,
-          y: Math.random() * 70 + 15,
-          speed: Math.random() * 0.2 + 0.1,
+          y: Math.random() * 60 + 10,
+          speed: Math.random() * 0.15 + 0.05,
           direction: 1,
           multiplier,
           emoji
         };
         return [...prev, newFish];
       });
-    }, 2000);
+    }, 2500);
 
     const moveInterval = setInterval(() => {
       setFishList(prev => prev.map(f => ({
         ...f,
         x: f.x + f.speed,
-        y: f.y + Math.sin(f.x / 50) * 1.0
+        y: f.y + Math.sin(f.x / 50) * 0.5
       })).filter(f => f.x < 115));
     }, 50);
 
@@ -104,6 +105,21 @@ export default function MegaFishingPage() {
       clearInterval(moveInterval);
     };
   }, [isMounted]);
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    setMousePos({ x, y });
+
+    // Calculate rotation for cannon at bottom center (50%, 100%)
+    const dx = e.clientX - (rect.left + rect.width / 2);
+    const dy = e.clientY - (rect.top + rect.height);
+    const angle = Math.atan2(dy, dx) * (180 / Math.PI);
+    setRotation(angle + 90);
+  };
 
   const shoot = (e: React.MouseEvent) => {
     if (!isMounted) return;
@@ -126,8 +142,8 @@ export default function MegaFishingPage() {
       });
 
       if (hitFish) {
-        const baseFactor = hitFish.type === 'boss' ? 8 : 3;
-        const successChance = Math.min(95, (betAmount / (hitFish.multiplier * baseFactor)) * 500);
+        const baseFactor = hitFish.type === 'boss' ? 12 : 5;
+        const successChance = Math.min(95, (betAmount / (hitFish.multiplier * baseFactor)) * 800);
         
         if (Math.random() * 100 < successChance) {
           const win = betAmount * hitFish.multiplier;
@@ -155,9 +171,21 @@ export default function MegaFishingPage() {
       <main className="p-0 sm:p-4 max-w-full mx-auto space-y-4">
         <div 
           ref={containerRef}
+          onMouseMove={handleMouseMove}
           onClick={shoot}
-          className="relative w-full h-[calc(100vh-280px)] min-h-[500px] bg-[#001D3D] overflow-hidden cursor-crosshair shadow-[0_0_50px_rgba(0,0,0,0.5)] border-b-4 border-primary/20"
+          className="relative w-full h-[calc(100vh-320px)] min-h-[500px] bg-[#001D3D] overflow-hidden cursor-none shadow-[0_0_50px_rgba(0,0,0,0.5)] border-b-4 border-primary/20"
         >
+          {/* Custom Crosshair */}
+          <div 
+            className="absolute z-50 pointer-events-none transition-transform duration-75"
+            style={{ left: `${mousePos.x}%`, top: `${mousePos.y}%`, transform: 'translate(-50%, -50%)' }}
+          >
+            <div className="relative">
+              <Crosshair className="w-8 h-8 text-primary animate-pulse" />
+              <div className="absolute inset-0 bg-primary/20 rounded-full blur-sm" />
+            </div>
+          </div>
+
           <div className="absolute inset-0 z-0 pointer-events-none">
              <div className="absolute inset-0 bg-gradient-to-b from-[#003566]/40 via-transparent to-[#000814] z-10" />
              {heroImage && (
@@ -193,6 +221,7 @@ export default function MegaFishingPage() {
             </div>
           </div>
 
+          {/* Fish Rendering */}
           <AnimatePresence>
             {fishList.map(fish => (
               <motion.div
@@ -221,19 +250,19 @@ export default function MegaFishingPage() {
             ))}
           </AnimatePresence>
 
-          <div className="absolute bottom-0 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
+          {/* Rotating Cannon */}
+          <div className="absolute bottom-0 left-1/2 -translate-x-1/2 z-30 pointer-events-none h-32">
              <motion.div 
-               animate={{ 
-                 rotate: [0, 3, 0, -3, 0],
-                 y: [0, -5, 0]
-               }}
-               transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
-               className="relative"
+               animate={{ rotate: rotation }}
+               transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+               className="relative origin-bottom"
              >
-                <div className="w-20 h-32 bg-gradient-to-t from-primary via-primary/80 to-primary-foreground rounded-t-full border-x-4 border-primary shadow-[0_0_40px_rgba(225,185,55,0.5)]" />
-                <div className="absolute -bottom-6 -left-8 w-36 h-16 bg-primary rounded-full border-b-8 border-primary-foreground/20" />
-                <Zap className="absolute -top-4 left-1/2 -translate-x-1/2 w-8 h-8 text-primary-foreground animate-pulse" />
+                <div className="w-16 h-40 bg-gradient-to-t from-primary via-primary/80 to-primary-foreground rounded-t-full border-x-4 border-primary shadow-[0_0_40px_rgba(225,185,55,0.5)]">
+                  <div className="absolute top-4 left-1/2 -translate-x-1/2 w-8 h-8 bg-black/40 rounded-full border border-white/10" />
+                </div>
+                <Zap className="absolute -top-8 left-1/2 -translate-x-1/2 w-10 h-10 text-primary animate-pulse" />
              </motion.div>
+             <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-48 h-16 bg-primary rounded-full blur-xl opacity-20" />
           </div>
 
           <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black to-transparent pointer-events-none" />
@@ -263,11 +292,14 @@ export default function MegaFishingPage() {
                </div>
             </div>
 
-            <Button 
-              className="w-full h-20 rounded-3xl bg-primary text-background text-2xl font-black gold-glow border-b-8 border-primary-foreground/20 hover:translate-y-1 transition-all uppercase tracking-[0.2em]"
-            >
-              🔫 TAP TO FIRE AMMO
-            </Button>
+            <div className="relative group">
+              <Button 
+                className="w-full h-20 rounded-3xl bg-primary text-background text-2xl font-black gold-glow border-b-8 border-primary-foreground/20 hover:translate-y-1 transition-all uppercase tracking-[0.2em]"
+              >
+                🔫 CLICK ON WATER TO SHOOT
+              </Button>
+              <div className="absolute -top-2 -right-2 w-6 h-6 bg-accent rounded-full animate-ping" />
+            </div>
           </div>
 
           <div className="frosted-glass p-8 rounded-[2.5rem] border-white/10 flex flex-col justify-between bg-black/40">
