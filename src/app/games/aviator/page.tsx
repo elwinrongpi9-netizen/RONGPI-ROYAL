@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
@@ -34,7 +33,7 @@ export default function AviatorPage() {
   const flightStartRef = useRef<number>(0);
   const crashPointRef = useRef<number>(0);
 
-  // Biased Engine Logic
+  // Biased Engine Logic: 50% Low, 30% Medium, 20% High/Mega
   const generateCrashPoint = () => {
     const p = Math.random() * 100;
     if (p < 50) {
@@ -85,7 +84,7 @@ export default function AviatorPage() {
           crashPointRef.current = generateCrashPoint();
         }
       } else {
-        // Flight phase or Post-crash waiting phase
+        // Flight phase
         const flightTime = elapsedInRound - BETTING_DURATION;
         setTimeLeft(duration - elapsedInRound);
 
@@ -194,7 +193,7 @@ export default function AviatorPage() {
         <div className="frosted-glass p-2 rounded-2xl border-white/5 bg-black/20">
           <Tabs value={duration.toString()} onValueChange={(v) => {
             setDuration(parseInt(v) as AviatorDuration);
-            setGameState('waiting'); // Reset state on switch
+            setGameState('waiting'); 
           }} className="w-full">
             <TabsList className="grid grid-cols-4 h-12 bg-transparent gap-2">
               {[
@@ -296,7 +295,7 @@ export default function AviatorPage() {
                 rotate: [-2, 3, -1, 2, -2]
               }}
               transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
-              className="absolute bottom-20 left-1/2 -translate-x-1/2 text-primary drop-shadow-[0_0_30px_rgba(225,185,55,0.6)]"
+              className="absolute bottom-20 left-1/2 -translate-x-1/2 text-destructive drop-shadow-[0_0_30px_rgba(239,68,68,0.6)]"
             >
               <Plane size={90} fill="currentColor" />
             </motion.div>
@@ -402,4 +401,3 @@ export default function AviatorPage() {
     </div>
   );
 }
-
