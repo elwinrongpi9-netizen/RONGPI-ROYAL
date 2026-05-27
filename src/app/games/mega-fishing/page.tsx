@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -12,6 +11,7 @@ import { playerGameStrategyTips } from '@/ai/flows/player-game-strategy-tips-flo
 import { useAudio } from '@/hooks/use-audio';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { cn } from '@/lib/utils';
 
 type Fish = {
   id: number;
@@ -124,7 +124,6 @@ export default function MegaFishingPage() {
 
       if (hitFish) {
         // Probability logic: Higher bets on smaller multipliers win more often
-        // Formula: chance % = (Bet / (Multiplier * BaseFactor)) * 100
         const baseFactor = hitFish.type === 'boss' ? 5 : 2;
         const successChance = Math.min(95, (betAmount / (hitFish.multiplier * baseFactor)) * 100);
         
@@ -139,7 +138,6 @@ export default function MegaFishingPage() {
             description: `Captured ${hitFish.emoji} for ₹${win.toFixed(2)}!` 
           });
         } else {
-          // Visual feedback for a hit but no catch
           toast({ title: "HIT!", description: "The fish escaped!", variant: "default" });
         }
       }
