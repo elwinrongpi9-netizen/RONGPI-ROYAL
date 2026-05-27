@@ -7,8 +7,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useWallet } from '@/lib/wallet-context';
 import { useToast } from '@/hooks/use-toast';
-import { Smartphone, QrCode, CreditCard, ChevronRight, CheckCircle2, ShieldCheck, Loader2 } from 'lucide-react';
+import { Smartphone, QrCode, CreditCard, ChevronRight, CheckCircle2, ShieldCheck, Loader2, ArrowLeft, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import Image from 'next/image';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 export default function DepositPage() {
   const { addFunds } = useWallet();
@@ -17,6 +19,9 @@ export default function DepositPage() {
   const [method, setMethod] = useState<'upi' | 'card' | 'qr'>('upi');
   const [isProcessing, setIsProcessing] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
+  const [showQRDisplay, setShowQRDisplay] = useState(false);
+
+  const qrImage = PlaceHolderImages.find(img => img.id === 'phonepe-qr');
 
   const handleDeposit = async () => {
     const numAmt = parseFloat(amount);
@@ -25,10 +30,16 @@ export default function DepositPage() {
       return;
     }
 
+    if (method === 'qr' && !showQRDisplay) {
+      setShowQRDisplay(true);
+      return;
+    }
+
     setIsProcessing(true);
+    setShowQRDisplay(false);
     
     // Simulate payment gateway delay
-    await new Promise(resolve => setTimeout(resolve, 2500));
+    await new Promise(resolve => setTimeout(resolve, 3000));
 
     addFunds(numAmt, 'deposit');
     setIsProcessing(false);
@@ -80,8 +91,63 @@ export default function DepositPage() {
               </div>
               <h3 className="text-xl font-headline font-black text-white uppercase tracking-widest text-center">Securely Processing</h3>
               <p className="text-muted-foreground text-xs mt-4 text-center max-w-xs leading-relaxed uppercase tracking-widest">
-                Connecting to Royal Bank Server... <br/> Do not close or refresh this page.
+                Connecting to Royal Bank Server... <br/> Verifying Payment Status.
               </p>
+            </motion.div>
+          )}
+
+          {showQRDisplay && (
+            <motion.div 
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              className="fixed inset-0 z-[90] bg-background flex flex-col"
+            >
+              <div className="p-4 border-b border-white/10 flex items-center justify-between bg-black/40">
+                <button onClick={() => setShowQRDisplay(false)} className="text-white flex items-center gap-2 font-black uppercase text-[10px] tracking-widest">
+                  <ArrowLeft size={16} /> BACK
+                </button>
+                <span className="text-primary font-black uppercase text-[10px] tracking-[0.3em]">Pay with PhonePe</span>
+                <div className="w-16" />
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-6 flex flex-col items-center justify-center space-y-8">
+                <div className="text-center">
+                  <h3 className="text-2xl font-black text-white tracking-tighter">SCAN & PAY</h3>
+                  <p className="text-[10px] text-primary font-black uppercase tracking-widest mt-1">Order Total: ₹{amount}</p>
+                </div>
+
+                <div className="relative w-72 h-96 bg-white rounded-[2rem] p-4 shadow-2xl gold-glow border-4 border-primary">
+                  {qrImage && (
+                    <Image 
+                      src={qrImage.imageUrl} 
+                      alt="PhonePe QR Code" 
+                      fill 
+                      className="object-contain p-2"
+                      data-ai-hint="phonepe qr"
+                    />
+                  )}
+                  <div className="absolute -top-4 -right-4 bg-primary text-background p-2 rounded-full shadow-lg">
+                    <Smartphone size={24} />
+                  </div>
+                </div>
+
+                <div className="text-center space-y-2 max-w-xs">
+                  <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest leading-relaxed">
+                    Scan the QR above using any UPI App (PhonePe, GPay, Paytm) to complete the transfer to <span className="text-white">Rongpi Chinese Wok</span>.
+                  </p>
+                  <p className="text-[10px] text-destructive font-black uppercase animate-pulse">
+                    Note: Do not close this screen until payment is complete.
+                  </p>
+                </div>
+
+                <Button 
+                  onClick={handleDeposit}
+                  className="w-full h-16 rounded-2xl bg-primary text-background font-black text-lg border-b-4 border-primary-foreground/20 shadow-xl"
+                >
+                  I HAVE PAID ₹{amount}
+                </Button>
+              </div>
             </motion.div>
           )}
         </AnimatePresence>
@@ -121,8 +187,8 @@ export default function DepositPage() {
           <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-4 block">Master Gateway Selection</label>
           
           {[
-            { id: 'upi', label: 'PhonePe / G-Pay / Paytm', icon: Smartphone, desc: 'Instant 1-click Royal Transfer' },
-            { id: 'qr', label: 'Dynamic QR Scan', icon: QrCode, desc: 'Fast Scan with any App' },
+            { id: 'qr', label: 'PhonePe QR Scan', icon: QrCode, desc: 'Scan and pay to Rongpi Terminal' },
+            { id: 'upi', label: 'Other UPI Apps', icon: Smartphone, desc: 'Pay via PhonePe / G-Pay / Paytm' },
             { id: 'card', label: 'Net Banking / Cards', icon: CreditCard, desc: 'Corporate Secure Gateway' },
           ].map((m) => (
             <button
@@ -149,7 +215,7 @@ export default function DepositPage() {
           disabled={isProcessing}
           className="w-full h-20 rounded-[2rem] bg-primary text-background text-2xl font-black gold-glow hover:scale-[1.01] active:translate-y-1 transition-all border-b-8 border-primary-foreground/20 shadow-2xl"
         >
-          {isProcessing ? "SECURING..." : `DEPOSIT ₹${amount} NOW`}
+          {isProcessing ? "SECURING..." : method === 'qr' ? "PROCEED TO PAY" : `DEPOSIT ₹${amount} NOW`}
         </Button>
         
         <div className="mt-8 p-6 rounded-3xl bg-secondary/20 flex items-center justify-center gap-3 border border-white/5">
