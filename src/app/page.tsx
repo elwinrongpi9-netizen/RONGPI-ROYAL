@@ -127,24 +127,6 @@ export default function Home() {
           </Carousel>
         </section>
 
-        {/* Features Row */}
-        <section className="px-4 mt-12 max-w-7xl mx-auto grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {[
-            { label: 'Royal Withdraw', icon: Zap, sub: 'Instant Bank Server' },
-            { label: 'Encrypted Security', icon: ShieldCheck, sub: 'SSL Level Protection' },
-            { label: 'VIP Support', icon: TrendingUp, sub: '24/7 Priority Desk' },
-            { label: 'Crown Rewards', icon: Gift, sub: 'Daily Loyalty Bonus' },
-          ].map((item, i) => (
-            <div key={i} className="flex flex-col items-center justify-center p-6 rounded-[2rem] frosted-glass text-center border-white/5 hover:border-primary/30 transition-all hover:bg-white/5 group">
-              <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
-                <item.icon className="w-6 h-6 text-primary" />
-              </div>
-              <span className="text-xs font-black text-white uppercase tracking-widest mb-1">{item.label}</span>
-              <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-tight">{item.sub}</span>
-            </div>
-          ))}
-        </section>
-
         {/* Game Title Section */}
         <div className="px-4 mt-16 max-w-7xl mx-auto flex items-end justify-between border-b border-white/5 pb-4">
           <div className="space-y-1">

@@ -18,7 +18,11 @@ import {
   ChevronRight,
   Crown,
   Share2,
-  Fingerprint
+  Fingerprint,
+  Zap,
+  ShieldCheck,
+  TrendingUp,
+  Gift
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -72,6 +76,24 @@ export default function ProfilePage() {
             </div>
           </CardContent>
         </Card>
+
+        {/* Features Row - Moved from Home */}
+        <div className="grid grid-cols-2 gap-4">
+          {[
+            { label: 'Royal Withdraw', icon: Zap, sub: 'Instant Bank Server' },
+            { label: 'Encrypted Security', icon: ShieldCheck, sub: 'SSL Level Protection' },
+            { label: 'VIP Support', icon: TrendingUp, sub: '24/7 Priority Desk' },
+            { label: 'Crown Rewards', icon: Gift, sub: 'Daily Loyalty Bonus' },
+          ].map((item, i) => (
+            <div key={i} className="flex flex-col items-center justify-center p-6 rounded-[2rem] frosted-glass text-center border-white/5 hover:border-primary/30 transition-all hover:bg-white/5 group">
+              <div className="w-10 h-10 rounded-2xl bg-primary/10 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                <item.icon className="w-5 h-5 text-primary" />
+              </div>
+              <span className="text-[10px] font-black text-white uppercase tracking-widest mb-1">{item.label}</span>
+              <span className="text-[8px] font-bold text-muted-foreground uppercase tracking-tight">{item.sub}</span>
+            </div>
+          ))}
+        </div>
 
         {/* Invite Code Quick Link */}
         <div className="p-6 rounded-2xl bg-secondary/30 border border-white/5 flex items-center justify-between">
