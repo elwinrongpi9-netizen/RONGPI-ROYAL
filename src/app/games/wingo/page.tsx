@@ -7,15 +7,19 @@ import { useWallet } from '@/lib/wallet-context';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { motion, AnimatePresence } from 'framer-motion';
-import { History, Timer, Hash, Trophy, Info } from 'lucide-react';
+import { History, Timer, Hash, Trophy, Info, Clock } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useAudio } from '@/hooks/use-audio';
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+type WingoDuration = 30 | 60 | 180 | 300;
 
 export default function WingoPage() {
   const { deductFunds, addFunds } = useWallet();
   const { toast } = useToast();
   const { play } = useAudio();
   
+  const [duration, setDuration] = useState<WingoDuration>(30);
   const [timeLeft, setTimeLeft] = useState(30);
   const [selectedBet, setSelectedBet] = useState<'green' | 'red' | 'violet' | number | null>(null);
   const [betAmount, setBetAmount] = useState(10);
@@ -23,8 +27,7 @@ export default function WingoPage() {
   const [history, setHistory] = useState<any[]>([]);
   const [currentDate, setCurrentDate] = useState(new Date());
 
-  // Period Number Logic: YYYYMMDD + Round Index
-  // 30s Wingo means 2880 rounds in 24 hours
+  // Period Number Logic: YYYYMMDD + Round Index based on duration
   const periodInfo = useMemo(() => {
     const now = currentDate;
     const year = now.getFullYear();
@@ -32,35 +35,35 @@ export default function WingoPage() {
     const day = String(now.getDate()).padStart(2, '0');
     
     const totalSecondsInDay = (now.getHours() * 3600) + (now.getMinutes() * 60) + now.getSeconds();
-    const roundIndex = Math.floor(totalSecondsInDay / 30) + 1;
+    const roundIndex = Math.floor(totalSecondsInDay / duration) + 1;
     const paddedIndex = String(roundIndex).padStart(4, '0');
     
     return {
       id: `${year}${month}${day}${paddedIndex}`,
       roundIndex
     };
-  }, [currentDate]);
+  }, [currentDate, duration]);
+
+  useEffect(() => {
+    // Clear bet when switching modes to avoid confusion
+    setSelectedBet(null);
+    setIsLocked(false);
+  }, [duration]);
 
   useEffect(() => {
     const timer = setInterval(() => {
       const now = new Date();
       setCurrentDate(now);
       
-      // Calculate seconds remaining in current 30s block
-      const secondsInCurrentMinute = now.getSeconds();
-      const current30sBlock = secondsInCurrentMinute >= 30 ? 60 - secondsInCurrentMinute : 30 - secondsInCurrentMinute;
+      const totalSecondsInDay = (now.getHours() * 3600) + (now.getMinutes() * 60) + now.getSeconds();
+      const currentRoundSeconds = totalSecondsInDay % duration;
+      const remaining = duration - currentRoundSeconds;
       
-      setTimeLeft(current30sBlock);
-
-      // Trigger draw exactly when block flips
-      if (current30sBlock === 30 || current30sBlock === 0) {
-        // This is handled by a separate logic if we were server-side, 
-        // but for local UI we'll detect the transition
-      }
+      setTimeLeft(remaining);
     }, 1000);
 
     return () => clearInterval(timer);
-  }, []);
+  }, [duration]);
 
   // Use a second effect to handle the actual "Draw" event when period ID changes
   useEffect(() => {
@@ -113,11 +116,39 @@ export default function WingoPage() {
     }
   };
 
+  const formatTime = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  };
+
   return (
     <div className="min-h-screen bg-background pb-24">
       <WalletHeader />
       
       <main className="p-4 max-w-2xl mx-auto space-y-6">
+        {/* Mode Selector */}
+        <div className="flex justify-center">
+          <Tabs value={duration.toString()} onValueChange={(v) => setDuration(parseInt(v) as WingoDuration)} className="w-full">
+            <TabsList className="grid grid-cols-4 h-12 bg-white/5 border border-white/10 rounded-2xl p-1">
+              {[
+                { label: '30s', value: 30 },
+                { label: '1m', value: 60 },
+                { label: '3m', value: 180 },
+                { label: '5m', value: 300 }
+              ].map(mode => (
+                <TabsTrigger 
+                  key={mode.value} 
+                  value={mode.value.toString()}
+                  className="rounded-xl data-[state=active]:bg-primary data-[state=active]:text-background font-black text-[10px] uppercase"
+                >
+                  {mode.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+        </div>
+
         {/* Period & Timer Display */}
         <div className="relative frosted-glass rounded-[2.5rem] p-8 border-primary/20 text-center overflow-hidden shadow-2xl">
           <div className="absolute inset-0 bg-primary/5 -z-10" />
@@ -125,7 +156,7 @@ export default function WingoPage() {
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-8">
             <div className="text-left">
               <div className="flex items-center gap-2 text-primary font-black uppercase tracking-widest text-xs mb-1">
-                <Hash className="w-4 h-4" /> Period
+                <Hash className="w-4 h-4" /> Period ({duration === 30 ? '30s' : duration === 60 ? '1m' : duration === 180 ? '3m' : '5m'})
               </div>
               <div className="text-2xl font-black tracking-tighter text-white">
                 {periodInfo.id}
@@ -137,7 +168,7 @@ export default function WingoPage() {
                 <Timer className="w-4 h-4" /> Time Left
               </div>
               <div className="text-4xl font-black tabular-nums text-white">
-                00:<span className={timeLeft <= 5 ? 'text-destructive animate-pulse' : ''}>{timeLeft.toString().padStart(2, '0')}</span>
+                {formatTime(timeLeft)}
               </div>
             </div>
           </div>
