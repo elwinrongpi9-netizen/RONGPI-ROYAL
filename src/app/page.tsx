@@ -195,12 +195,15 @@ export default function Home() {
           </div>
           <span className="text-[9px] font-black uppercase tracking-widest">Lobby</span>
         </Link>
-        <div className="flex flex-col items-center gap-1.5 text-muted-foreground group">
+        <button 
+          onClick={() => setShowInviteDialog(true)}
+          className="flex flex-col items-center gap-1.5 text-muted-foreground group"
+        >
           <div className="w-10 h-10 rounded-2xl bg-white/5 flex items-center justify-center group-hover:bg-primary/10 group-hover:text-primary transition-colors">
             <Gift className="w-6 h-6" />
           </div>
           <span className="text-[9px] font-black uppercase tracking-widest">Bonus</span>
-        </div>
+        </button>
         <div className="flex flex-col items-center gap-1.5 text-muted-foreground group">
           <div className="w-10 h-10 rounded-2xl bg-white/5 flex items-center justify-center group-hover:bg-primary/10 group-hover:text-primary transition-colors">
             <TrendingUp className="w-6 h-6" />
