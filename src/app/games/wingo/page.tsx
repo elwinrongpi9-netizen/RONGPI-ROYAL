@@ -11,8 +11,21 @@ import { History, Timer, Hash, Trophy, Info, Clock, Zap } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useAudio } from '@/hooks/use-audio';
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from '@/lib/utils';
 
 type WingoDuration = 30 | 60 | 180 | 300;
+
+// Color mapping based on user requirements:
+// 0: red & purple (violet)
+// 1: green, 2: red, 3: green, 4: red
+// 5: green & purple (violet)
+// 6: red, 7: green, 8: red, 9: green
+const getColorsForNumber = (num: number): string[] => {
+  if (num === 0) return ['red', 'violet'];
+  if (num === 5) return ['green', 'violet'];
+  if (num % 2 === 0) return ['red'];
+  return ['green'];
+};
 
 export default function WingoPage() {
   const { deductFunds, addFunds } = useWallet();
@@ -27,9 +40,6 @@ export default function WingoPage() {
   const [history, setHistory] = useState<any[]>([]);
   const [currentDate, setCurrentDate] = useState(new Date());
 
-  // Distinct Period ID for each duration
-  // Format: YYYYMMDD + [Duration Code] + [Round Index]
-  // Duration Codes: 30s: 3, 1m: 1, 3m: 2, 5m: 5
   const periodInfo = useMemo(() => {
     const now = currentDate;
     const year = now.getFullYear();
@@ -49,10 +59,8 @@ export default function WingoPage() {
   }, [currentDate, duration]);
 
   useEffect(() => {
-    // Reset state when changing duration "rooms"
     setSelectedBet(null);
     setIsLocked(false);
-    // In a real app, we would fetch history for this specific duration here
     setHistory([]); 
   }, [duration]);
 
@@ -60,39 +68,47 @@ export default function WingoPage() {
     const timer = setInterval(() => {
       const now = new Date();
       setCurrentDate(now);
-      
       const totalSecondsInDay = (now.getHours() * 3600) + (now.getMinutes() * 60) + now.getSeconds();
       const currentRoundSeconds = totalSecondsInDay % duration;
       const remaining = duration - currentRoundSeconds;
-      
       setTimeLeft(remaining);
     }, 1000);
-
     return () => clearInterval(timer);
   }, [duration]);
 
   useEffect(() => {
     if (history.length > 0 && history[0].period === periodInfo.id) return;
-    
-    // Auto-draw when period changes
     if (timeLeft === duration) {
        handleDraw();
     }
   }, [periodInfo.id, timeLeft, duration]);
 
   const handleDraw = () => {
-    const results = ['red', 'green', 'violet', 0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
-    const winningResult = results[Math.floor(Math.random() * results.length)];
+    const winningNumber = Math.floor(Math.random() * 10);
+    const winningColors = getColorsForNumber(winningNumber);
     
     if (selectedBet !== null) {
-      const isColorWin = (selectedBet === 'green' && (winningResult === 'green' || winningResult === 5)) ||
-                         (selectedBet === 'red' && (winningResult === 'red' || winningResult === 0)) ||
-                         (selectedBet === 'violet' && (winningResult === 'violet' || winningResult === 0 || winningResult === 5));
-      
-      const isNumberWin = selectedBet === winningResult;
+      let isWin = false;
+      let winMultiplier = 1;
 
-      if (isColorWin || isNumberWin) {
-        const winMultiplier = typeof selectedBet === 'number' ? 9 : (selectedBet === 'violet' ? 4.5 : 2);
+      if (typeof selectedBet === 'number') {
+        if (selectedBet === winningNumber) {
+          isWin = true;
+          winMultiplier = 9;
+        }
+      } else {
+        if (winningColors.includes(selectedBet)) {
+          isWin = true;
+          // Payout adjustment for split numbers (0 and 5)
+          if (winningNumber === 0 || winningNumber === 5) {
+             winMultiplier = selectedBet === 'violet' ? 4.5 : 1.5;
+          } else {
+             winMultiplier = 2;
+          }
+        }
+      }
+
+      if (isWin) {
         const winAmount = betAmount * winMultiplier;
         addFunds(winAmount, 'win', `Wingo ${duration}s`);
         play('win');
@@ -103,7 +119,12 @@ export default function WingoPage() {
       }
     }
 
-    setHistory(h => [{ result: winningResult, period: periodInfo.id, time: new Date().toLocaleTimeString() }, ...h].slice(0, 10));
+    setHistory(h => [{ 
+      number: winningNumber, 
+      colors: winningColors,
+      period: periodInfo.id, 
+      time: new Date().toLocaleTimeString() 
+    }, ...h].slice(0, 10));
     setSelectedBet(null);
     setIsLocked(false);
   };
@@ -134,7 +155,6 @@ export default function WingoPage() {
       <WalletHeader />
       
       <main className="p-4 max-w-2xl mx-auto space-y-6">
-        {/* Separate Mode Selection Bar */}
         <div className="frosted-glass p-2 rounded-2xl border-white/5 bg-black/20">
           <Tabs value={duration.toString()} onValueChange={(v) => setDuration(parseInt(v) as WingoDuration)} className="w-full">
             <TabsList className="grid grid-cols-4 h-12 bg-transparent gap-2">
@@ -156,7 +176,6 @@ export default function WingoPage() {
           </Tabs>
         </div>
 
-        {/* Period & Timer Display */}
         <div className="relative frosted-glass rounded-[2.5rem] p-8 border-primary/20 text-center overflow-hidden shadow-2xl bg-gradient-to-b from-primary/5 to-transparent">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-8">
             <div className="text-left">
@@ -181,7 +200,6 @@ export default function WingoPage() {
             </div>
           </div>
 
-          {/* Draw Result Balls Preview */}
           <div className="flex gap-2 justify-center mb-4">
             {history.slice(0, 5).map((h, i) => (
               <motion.div 
@@ -189,8 +207,15 @@ export default function WingoPage() {
                 animate={{ scale: 1, opacity: 1 }} 
                 transition={{ delay: i * 0.1 }}
                 key={i} 
-                className={`w-5 h-5 rounded-full border border-white/10 shadow-lg ${typeof h.result === 'string' ? (h.result === 'green' ? 'bg-green-500' : h.result === 'red' ? 'bg-red-500' : 'bg-violet-500') : 'bg-primary'}`} 
-              />
+                className={cn(
+                  "w-6 h-6 rounded-full border border-white/10 shadow-lg flex items-center justify-center text-[10px] font-black text-white",
+                  h.colors.length > 1 
+                    ? `bg-gradient-to-br ${h.colors[0] === 'red' ? 'from-red-500' : 'from-green-500'} to-violet-500`
+                    : h.colors[0] === 'red' ? 'bg-red-500' : 'bg-green-500'
+                )}
+              >
+                {h.number}
+              </motion.div>
             ))}
           </div>
 
@@ -209,14 +234,12 @@ export default function WingoPage() {
           </AnimatePresence>
         </div>
 
-        {/* Color Betting Options */}
         <div className="grid grid-cols-3 gap-4">
           <BetButton color="bg-green-500" label="GREEN" onClick={() => placeBet('green')} active={selectedBet === 'green'} disabled={isLocked || timeLeft <= 5} />
           <BetButton color="bg-violet-500" label="VIOLET" onClick={() => placeBet('violet')} active={selectedBet === 'violet'} disabled={isLocked || timeLeft <= 5} />
           <BetButton color="bg-red-500" label="RED" onClick={() => placeBet('red')} active={selectedBet === 'red'} disabled={isLocked || timeLeft <= 5} />
         </div>
 
-        {/* Number Betting Section */}
         <div className="frosted-glass p-8 rounded-[2rem] border-white/5 shadow-xl bg-black/20">
           <div className="flex items-center justify-between mb-6">
              <h4 className="text-xs font-black text-primary uppercase tracking-widest flex items-center gap-2">
@@ -225,20 +248,36 @@ export default function WingoPage() {
              <Badge className="bg-primary/20 text-primary border-primary/20 text-[10px]">PAYOUT 9X</Badge>
           </div>
           <div className="grid grid-cols-5 gap-3">
-            {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(num => (
-              <button
-                key={num}
-                onClick={() => placeBet(num)}
-                disabled={isLocked || timeLeft <= 5}
-                className={`h-14 rounded-2xl font-black text-xl border transition-all active:scale-95 flex items-center justify-center ${selectedBet === num ? 'bg-primary text-background border-primary shadow-[0_0_15px_rgba(225,185,55,0.4)]' : 'bg-white/5 border-white/10 text-white hover:border-primary/50'}`}
-              >
-                {num}
-              </button>
-            ))}
+            {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(num => {
+              const colors = getColorsForNumber(num);
+              const isMulti = colors.length > 1;
+              return (
+                <button
+                  key={num}
+                  onClick={() => placeBet(num)}
+                  disabled={isLocked || timeLeft <= 5}
+                  className={cn(
+                    "h-14 rounded-2xl font-black text-xl border transition-all active:scale-95 flex items-center justify-center",
+                    selectedBet === num 
+                      ? 'bg-primary text-background border-primary shadow-[0_0_15px_rgba(225,185,55,0.4)]' 
+                      : 'bg-white/5 border-white/10 text-white hover:border-primary/50',
+                    !selectedBet && !isLocked && "hover:scale-105"
+                  )}
+                >
+                  <span className={cn(
+                    "w-8 h-8 rounded-full flex items-center justify-center",
+                    selectedBet !== num && (isMulti 
+                      ? `bg-gradient-to-br ${colors[0] === 'red' ? 'from-red-500' : 'from-green-500'} to-violet-500`
+                      : colors[0] === 'red' ? 'text-red-500' : 'text-green-500')
+                  )}>
+                    {num}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* History Record Table */}
         <div className="frosted-glass rounded-[2rem] overflow-hidden border-white/5 shadow-2xl">
           <div className="p-6 border-b border-white/5 flex items-center justify-between bg-white/5">
             <h3 className="font-black text-xs uppercase flex items-center gap-2 tracking-widest text-primary">
@@ -254,8 +293,13 @@ export default function WingoPage() {
                    <span className="text-[10px] text-muted-foreground uppercase">{h.time}</span>
                 </div>
                 <div className="flex items-center gap-4">
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm shadow-lg ${typeof h.result === 'string' ? (h.result === 'green' ? 'bg-green-500 text-white' : h.result === 'red' ? 'bg-red-500 text-white' : 'bg-violet-500 text-white') : 'bg-primary text-background'}`}>
-                    {typeof h.result === 'number' ? h.result : h.result[0].toUpperCase()}
+                  <div className={cn(
+                    "w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm shadow-lg",
+                    h.colors.length > 1 
+                      ? `bg-gradient-to-br ${h.colors[0] === 'red' ? 'from-red-500' : 'from-green-500'} to-violet-500 text-white`
+                      : h.colors[0] === 'red' ? 'bg-red-500 text-white' : 'bg-green-500 text-white'
+                  )}>
+                    {h.number}
                   </div>
                 </div>
               </div>
@@ -269,7 +313,6 @@ export default function WingoPage() {
         </div>
       </main>
 
-      {/* Persistent Wager Footer */}
       <div className="fixed bottom-0 left-0 right-0 h-32 frosted-glass border-t border-white/10 p-4 px-6 flex flex-col justify-center z-50 shadow-[0_-10px_40px_rgba(0,0,0,0.8)]">
         <div className="max-w-2xl mx-auto w-full flex items-center justify-between gap-6">
           <div className="flex-1 space-y-3">
