@@ -53,7 +53,20 @@
         "mainBalance": { "type": "number" },
         "bonusBalance": { "type": "number" },
         "vipLevel": { "type": "number" },
-        "inviteCode": { "type": "string", "description": "Unique referral code for the user." }
+        "inviteCode": { "type": "string", "description": "Unique referral code for the user." },
+        "referredBy": { "type": "string", "description": "UID of the user who referred this player." },
+        "referralHistory": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "userId": { "type": "string" },
+              "userName": { "type": "string" },
+              "bonus": { "type": "number" },
+              "timestamp": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
       },
       "required": ["uid", "mainBalance", "inviteCode"]
     }

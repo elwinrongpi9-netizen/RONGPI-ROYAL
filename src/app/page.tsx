@@ -6,6 +6,8 @@ import { WalletHeader } from '@/components/wallet-header';
 import { GameGrid } from '@/components/game-grid';
 import { Button } from '@/components/ui/button';
 import { useWallet } from '@/lib/wallet-context';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
 import {
   Carousel,
   CarouselContent,
@@ -20,13 +22,16 @@ import {
 } from "@/components/ui/dialog";
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { TrendingUp, ShieldCheck, Zap, Gift, User, Trophy, MessageSquare, Send, MessageCircle, Copy } from 'lucide-react';
+import { TrendingUp, ShieldCheck, Zap, Gift, User, Trophy, MessageSquare, Send, MessageCircle, Copy, Users, CheckCircle2 } from 'lucide-react';
 import { JackpotTimer } from '@/components/jackpot-timer';
 import { toast } from '@/hooks/use-toast';
 
 export default function Home() {
   const [showInviteDialog, setShowInviteDialog] = useState(false);
-  const { inviteCode } = useWallet();
+  const [referralCodeInput, setReferralCodeInput] = useState('');
+  const [isRedeeming, setIsRedeeming] = useState(false);
+  
+  const { inviteCode, referralHistory, processReferral } = useWallet();
   const banners = PlaceHolderImages.filter(img => img.id === 'casino-banner-1');
 
   const shareUrl = "https://rongpi-betting.web.app";
@@ -44,6 +49,18 @@ export default function Home() {
       title: "Invitation Copied!",
       description: "You can now paste it to your friends.",
     });
+  };
+
+  const handleRedeem = async () => {
+    setIsRedeeming(true);
+    const result = await processReferral(referralCodeInput);
+    if (result.success) {
+      toast({ title: "Success!", description: result.message });
+      setReferralCodeInput('');
+    } else {
+      toast({ title: "Error", description: result.message, variant: "destructive" });
+    }
+    setIsRedeeming(false);
   };
 
   return (
@@ -169,46 +186,91 @@ export default function Home() {
 
       {/* Invite Dialog */}
       <Dialog open={showInviteDialog} onOpenChange={setShowInviteDialog}>
-        <DialogContent className="frosted-glass border-primary/20 bg-background/95 max-w-sm rounded-[2rem]">
+        <DialogContent className="frosted-glass border-primary/20 bg-background/95 max-w-md rounded-[2rem] overflow-y-auto max-h-[90vh]">
           <DialogHeader className="text-center">
-            <DialogTitle className="text-2xl font-headline font-bold text-primary">SPREAD THE ROYALTY</DialogTitle>
+            <DialogTitle className="text-2xl font-headline font-bold text-primary uppercase">Royal Referrals</DialogTitle>
             <DialogDescription className="text-muted-foreground uppercase text-[10px] font-bold tracking-widest">
-              Share your link and earn ₹500 bonus
+              Earn ₹500 for every friend who joins
             </DialogDescription>
           </DialogHeader>
 
+          {/* User's Own Code */}
           <div className="bg-black/20 p-4 rounded-2xl border border-white/5 text-center mt-4">
             <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest block mb-1">Your Unique Invite Code</span>
-            <div className="text-2xl font-black text-primary tracking-[0.2em]">{inviteCode}</div>
+            <div className="text-3xl font-black text-primary tracking-[0.2em]">{inviteCode}</div>
+            <Button variant="link" size="sm" onClick={copyToClipboard} className="text-[10px] font-bold text-primary/60 uppercase">
+              <Copy size={12} className="mr-1" /> Copy Link
+            </Button>
           </div>
 
-          <div className="grid grid-cols-3 gap-4 py-6">
+          {/* Redeem Code Section */}
+          <div className="mt-6 p-4 rounded-2xl bg-primary/5 border border-primary/10">
+            <span className="text-[10px] font-bold text-primary uppercase tracking-widest block mb-2">Have a code? Redeem Now</span>
+            <div className="flex gap-2">
+              <Input 
+                placeholder="ENTER CODE" 
+                value={referralCodeInput}
+                onChange={(e) => setReferralCodeInput(e.target.value.toUpperCase())}
+                className="bg-black/20 border-white/10 text-center font-bold tracking-widest"
+              />
+              <Button onClick={handleRedeem} disabled={isRedeeming} className="bg-primary text-background font-bold">
+                {isRedeeming ? '...' : 'JOIN'}
+              </Button>
+            </div>
+          </div>
+
+          {/* Share Links */}
+          <div className="grid grid-cols-3 gap-4 py-6 border-y border-white/5 my-4">
             <a href={shareLinks.whatsapp} target="_blank" rel="noopener noreferrer" className="flex flex-col items-center gap-2 group">
-              <div className="w-14 h-14 rounded-2xl bg-green-500/20 flex items-center justify-center text-green-500 border border-green-500/20 group-hover:scale-110 transition-all">
-                <MessageCircle size={28} />
+              <div className="w-12 h-12 rounded-2xl bg-green-500/20 flex items-center justify-center text-green-500 border border-green-500/20 group-hover:scale-110 transition-all">
+                <MessageCircle size={24} />
               </div>
-              <span className="text-[10px] font-bold uppercase">WhatsApp</span>
+              <span className="text-[9px] font-bold uppercase">WhatsApp</span>
             </a>
             <a href={shareLinks.telegram} target="_blank" rel="noopener noreferrer" className="flex flex-col items-center gap-2 group">
-              <div className="w-14 h-14 rounded-2xl bg-blue-500/20 flex items-center justify-center text-blue-500 border border-blue-500/20 group-hover:scale-110 transition-all">
-                <Send size={28} />
+              <div className="w-12 h-12 rounded-2xl bg-blue-500/20 flex items-center justify-center text-blue-500 border border-blue-500/20 group-hover:scale-110 transition-all">
+                <Send size={24} />
               </div>
-              <span className="text-[10px] font-bold uppercase">Telegram</span>
+              <span className="text-[9px] font-bold uppercase">Telegram</span>
             </a>
             <a href={shareLinks.sms} className="flex flex-col items-center gap-2 group">
-              <div className="w-14 h-14 rounded-2xl bg-primary/20 flex items-center justify-center text-primary border border-primary/20 group-hover:scale-110 transition-all">
-                <MessageSquare size={28} />
+              <div className="w-12 h-12 rounded-2xl bg-primary/20 flex items-center justify-center text-primary border border-primary/20 group-hover:scale-110 transition-all">
+                <MessageSquare size={24} />
               </div>
-              <span className="text-[10px] font-bold uppercase">SMS</span>
+              <span className="text-[9px] font-bold uppercase">SMS</span>
             </a>
           </div>
-          <Button 
-            variant="outline" 
-            className="rounded-xl border-white/10 flex items-center gap-2"
-            onClick={copyToClipboard}
-          >
-            <Copy size={16} /> Copy Full Invite
-          </Button>
+
+          {/* Referral History */}
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h4 className="text-[10px] font-bold text-white uppercase tracking-widest flex items-center gap-2">
+                <Users size={14} className="text-primary" /> Referral History
+              </h4>
+              <Badge variant="outline" className="text-[9px] border-primary/20 text-primary">
+                Total Earned: ₹{referralHistory.reduce((acc, curr) => acc + curr.bonus, 0)}
+              </Badge>
+            </div>
+            
+            <div className="space-y-2 max-h-48 overflow-y-auto pr-2 custom-scrollbar">
+              {referralHistory.length > 0 ? referralHistory.map((ref, idx) => (
+                <div key={idx} className="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/5">
+                  <div className="flex flex-col">
+                    <span className="text-xs font-bold text-white">{ref.userName}</span>
+                    <span className="text-[9px] text-muted-foreground uppercase">Joined Successfully</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-black text-green-500">+₹{ref.bonus}</span>
+                    <CheckCircle2 size={12} className="text-green-500" />
+                  </div>
+                </div>
+              )) : (
+                <div className="text-center py-8 text-[10px] text-muted-foreground uppercase font-bold tracking-widest opacity-40">
+                  No referrals yet. Start sharing!
+                </div>
+              )}
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

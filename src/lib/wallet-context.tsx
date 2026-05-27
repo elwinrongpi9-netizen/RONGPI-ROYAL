@@ -1,51 +1,73 @@
 
 "use client"
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import { useFirestore, useDoc } from '@/firebase';
+import { doc, setDoc, updateDoc, arrayUnion, query, collection, where, getDocs, increment } from 'firebase/firestore';
 
 type Transaction = {
   id: string;
-  type: 'deposit' | 'withdraw' | 'bet' | 'win' | 'bonus' | 'cashback';
+  type: 'deposit' | 'withdraw' | 'bet' | 'win' | 'bonus' | 'cashback' | 'referral';
   amount: number;
   game?: string;
   timestamp: Date;
   status: 'pending' | 'completed' | 'failed';
 };
 
+type ReferralRecord = {
+  userId: string;
+  userName: string;
+  bonus: number;
+  timestamp: any;
+};
+
 type WalletContextType = {
   mainBalance: number;
   bonusBalance: number;
   transactions: Transaction[];
-  addFunds: (amount: number, type?: 'deposit' | 'win' | 'bonus' | 'cashback', game?: string) => void;
-  deductFunds: (amount: number, type?: 'withdraw' | 'bet', game?: string) => boolean;
+  addFunds: (amount: number, type?: Transaction['type'], game?: string) => void;
+  deductFunds: (amount: number, type?: Transaction['type'], game?: string) => boolean;
+  processReferral: (code: string) => Promise<{ success: boolean; message: string }>;
   vipLevel: number;
   inviteCode: string;
+  referralHistory: ReferralRecord[];
+  isLoading: boolean;
 };
 
 const WalletContext = createContext<WalletContextType | undefined>(undefined);
 
+const MOCK_UID = "player_royal_123"; // In a real app, this comes from useUser()
+
 export function WalletProvider({ children }: { children: React.ReactNode }) {
-  const [mainBalance, setMainBalance] = useState(1000); // Initial balance for demo
-  const [bonusBalance, setBonusBalance] = useState(250);
+  const db = useFirestore();
+  const userRef = useMemo(() => doc(db, 'users', MOCK_UID), [db]);
+  const { data: profile, loading: profileLoading } = useDoc(userRef);
+  
   const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [vipLevel, setVipLevel] = useState(1);
-  const [inviteCode, setInviteCode] = useState('');
 
+  // Initialize profile if it doesn't exist
   useEffect(() => {
-    // Generate a unique invite code for the user if not already set
-    const generateCode = () => {
+    if (!profileLoading && !profile) {
       const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-      let result = 'VP'; // Prefix for variety
-      for (let i = 0; i < 5; i++) {
-        result += chars.charAt(Math.floor(Math.random() * chars.length));
-      }
-      return result;
-    };
-    setInviteCode(generateCode());
-  }, []);
+      let code = 'VP';
+      for (let i = 0; i < 5; i++) code += chars.charAt(Math.floor(Math.random() * chars.length));
 
-  const addFunds = (amount: number, type: 'deposit' | 'win' | 'bonus' | 'cashback' = 'deposit', game?: string) => {
-    setMainBalance(prev => prev + amount);
+      setDoc(userRef, {
+        uid: MOCK_UID,
+        mainBalance: 1000,
+        bonusBalance: 250,
+        vipLevel: 1,
+        inviteCode: code,
+        referralHistory: []
+      });
+    }
+  }, [profile, profileLoading, userRef]);
+
+  const addFunds = (amount: number, type: Transaction['type'] = 'deposit', game?: string) => {
+    updateDoc(userRef, {
+      mainBalance: increment(amount)
+    });
+
     const newTx: Transaction = {
       id: Math.random().toString(36).substr(2, 9),
       type,
@@ -57,9 +79,13 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     setTransactions(prev => [newTx, ...prev]);
   };
 
-  const deductFunds = (amount: number, type: 'withdraw' | 'bet' = 'bet', game?: string) => {
-    if (mainBalance < amount) return false;
-    setMainBalance(prev => prev - amount);
+  const deductFunds = (amount: number, type: Transaction['type'] = 'bet', game?: string) => {
+    if ((profile?.mainBalance || 0) < amount) return false;
+    
+    updateDoc(userRef, {
+      mainBalance: increment(-amount)
+    });
+
     const newTx: Transaction = {
       id: Math.random().toString(36).substr(2, 9),
       type,
@@ -72,8 +98,56 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     return true;
   };
 
+  const processReferral = async (code: string) => {
+    if (!code) return { success: false, message: "Code required" };
+    if (code === profile?.inviteCode) return { success: false, message: "Cannot refer yourself" };
+
+    // Find the upline user with this code
+    const usersRef = collection(db, 'users');
+    const q = query(usersRef, where('inviteCode', '==', code.toUpperCase()));
+    const querySnapshot = await getDocs(q);
+
+    if (querySnapshot.empty) {
+      return { success: false, message: "Invalid invite code" };
+    }
+
+    const uplineDoc = querySnapshot.docs[0];
+    const uplineRef = doc(db, 'users', uplineDoc.id);
+
+    // 1. Give ₹500 to the upline
+    updateDoc(uplineRef, {
+      mainBalance: increment(500),
+      referralHistory: arrayUnion({
+        userId: MOCK_UID,
+        userName: `User_${MOCK_UID.slice(-4)}`,
+        bonus: 500,
+        timestamp: new Date()
+      })
+    });
+
+    // 2. Mark this user as referred
+    updateDoc(userRef, {
+      referredBy: uplineDoc.id
+    });
+
+    return { success: true, message: "Referral successful! Upline rewarded." };
+  };
+
+  const value = {
+    mainBalance: profile?.mainBalance || 0,
+    bonusBalance: profile?.bonusBalance || 0,
+    transactions,
+    addFunds,
+    deductFunds,
+    processReferral,
+    vipLevel: profile?.vipLevel || 1,
+    inviteCode: profile?.inviteCode || '',
+    referralHistory: profile?.referralHistory || [],
+    isLoading: profileLoading
+  };
+
   return (
-    <WalletContext.Provider value={{ mainBalance, bonusBalance, transactions, addFunds, deductFunds, vipLevel, inviteCode }}>
+    <WalletContext.Provider value={value}>
       {children}
     </WalletContext.Provider>
   );
