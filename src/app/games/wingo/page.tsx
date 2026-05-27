@@ -38,9 +38,15 @@ export default function WingoPage() {
   const [betAmount, setBetAmount] = useState(10);
   const [isLocked, setIsLocked] = useState(false);
   const [history, setHistory] = useState<any[]>([]);
-  const [currentDate, setCurrentDate] = useState(new Date());
+  const [currentDate, setCurrentDate] = useState<Date | null>(null);
+
+  // Set initial date on client only to avoid hydration mismatch
+  useEffect(() => {
+    setCurrentDate(new Date());
+  }, []);
 
   const periodInfo = useMemo(() => {
+    if (!currentDate) return null;
     const now = currentDate;
     const year = now.getFullYear();
     const month = String(now.getMonth() + 1).padStart(2, '0');
@@ -77,11 +83,11 @@ export default function WingoPage() {
   }, [duration]);
 
   useEffect(() => {
-    if (history.length > 0 && history[0].period === periodInfo.id) return;
-    if (timeLeft === duration) {
+    if (history.length > 0 && history[0].period === periodInfo?.id) return;
+    if (timeLeft === duration && periodInfo) {
        handleDraw();
     }
-  }, [periodInfo.id, timeLeft, duration]);
+  }, [periodInfo?.id, timeLeft, duration]);
 
   const handleDraw = () => {
     const winningNumber = Math.floor(Math.random() * 10);
@@ -122,7 +128,7 @@ export default function WingoPage() {
     setHistory(h => [{ 
       number: winningNumber, 
       colors: winningColors,
-      period: periodInfo.id, 
+      period: periodInfo?.id || '---', 
       time: new Date().toLocaleTimeString() 
     }, ...h].slice(0, 10));
     setSelectedBet(null);
@@ -138,7 +144,7 @@ export default function WingoPage() {
       setSelectedBet(bet);
       setIsLocked(true);
       play('bet');
-      toast({ title: "Bet Confirmed", description: `Room: ${periodInfo.modeName}` });
+      toast({ title: "Bet Confirmed", description: `Room: ${periodInfo?.modeName || 'Wingo'}` });
     } else {
       toast({ title: "Insufficient Balance", variant: "destructive" });
     }
@@ -180,12 +186,12 @@ export default function WingoPage() {
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-8">
             <div className="text-left">
               <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px] mb-2">
-                <Zap className="w-3 h-3" /> WINGO {periodInfo.modeName}
+                <Zap className="w-3 h-3" /> WINGO {periodInfo?.modeName || 'LOADING...'}
               </div>
               <div className="flex items-center gap-2">
                 <Hash className="w-5 h-5 text-muted-foreground" />
                 <div className="text-3xl font-black tracking-tighter text-white">
-                  {periodInfo.id}
+                  {periodInfo ? periodInfo.id : "----------"}
                 </div>
               </div>
             </div>
@@ -283,7 +289,7 @@ export default function WingoPage() {
             <h3 className="font-black text-xs uppercase flex items-center gap-2 tracking-widest text-primary">
               <History className="w-4 h-4" /> ROOM HISTORY
             </h3>
-            <span className="text-[10px] font-bold text-muted-foreground uppercase">{periodInfo.modeName}</span>
+            <span className="text-[10px] font-bold text-muted-foreground uppercase">{periodInfo?.modeName || 'Wingo'}</span>
           </div>
           <div className="divide-y divide-white/5">
             {history.length > 0 ? history.map((h, i) => (
@@ -306,7 +312,7 @@ export default function WingoPage() {
             )) : (
               <div className="p-12 text-center text-muted-foreground flex flex-col items-center gap-4">
                 <Info className="w-12 h-12 opacity-20" />
-                <p className="text-xs font-bold uppercase tracking-widest">Waiting for first draw in {periodInfo.modeName}...</p>
+                <p className="text-xs font-bold uppercase tracking-widest">Waiting for first draw in {periodInfo?.modeName || 'Wingo'}...</p>
               </div>
             )}
           </div>
