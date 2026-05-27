@@ -30,16 +30,31 @@ export default function DepositPage() {
       return;
     }
 
+    // Method 1: QR Display
     if (method === 'qr' && !showQRDisplay) {
       setShowQRDisplay(true);
       return;
     }
 
-    setIsProcessing(true);
-    setShowQRDisplay(false);
-    
-    // Simulate payment gateway delay
-    await new Promise(resolve => setTimeout(resolve, 3000));
+    // Method 2: Direct UPI Intent (Mobile App Launch)
+    if (method === 'upi' && !isProcessing) {
+      const vpa = "rongpichinese@okaxis"; // Mock VPA
+      const name = "Rongpi Chinese Wok";
+      const note = "Royal Treasury Deposit";
+      const upiUrl = `upi://pay?pa=${vpa}&pn=${encodeURIComponent(name)}&am=${numAmt}&cu=INR&tn=${encodeURIComponent(note)}`;
+      
+      // Attempt to open UPI apps
+      window.location.href = upiUrl;
+      
+      // Wait for user to return from UPI app
+      setIsProcessing(true);
+      await new Promise(resolve => setTimeout(resolve, 5000));
+    } else {
+      setIsProcessing(true);
+      setShowQRDisplay(false);
+      // Simulate bank verification delay
+      await new Promise(resolve => setTimeout(resolve, 3000));
+    }
 
     addFunds(numAmt, 'deposit');
     setIsProcessing(false);
@@ -89,10 +104,17 @@ export default function DepositPage() {
                 <Loader2 className="w-20 h-20 text-primary animate-spin" />
                 <ShieldCheck className="absolute inset-0 m-auto w-8 h-8 text-primary" />
               </div>
-              <h3 className="text-xl font-headline font-black text-white uppercase tracking-widest text-center">Securely Processing</h3>
+              <h3 className="text-xl font-headline font-black text-white uppercase tracking-widest text-center">Verifying Transaction</h3>
               <p className="text-muted-foreground text-xs mt-4 text-center max-w-xs leading-relaxed uppercase tracking-widest">
-                Connecting to Royal Bank Server... <br/> Verifying Payment Status.
+                Waiting for UPI confirmation... <br/> Do not refresh this page.
               </p>
+              <Button 
+                variant="ghost" 
+                onClick={() => setIsProcessing(false)}
+                className="mt-8 text-muted-foreground text-[10px] font-black uppercase tracking-widest"
+              >
+                Cancel & Go Back
+              </Button>
             </motion.div>
           )}
 
@@ -187,8 +209,8 @@ export default function DepositPage() {
           <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-4 block">Master Gateway Selection</label>
           
           {[
+            { id: 'upi', label: 'Other UPI Apps', icon: Smartphone, desc: 'Direct Pay via PhonePe / G-Pay / Paytm' },
             { id: 'qr', label: 'PhonePe QR Scan', icon: QrCode, desc: 'Scan and pay to Rongpi Terminal' },
-            { id: 'upi', label: 'Other UPI Apps', icon: Smartphone, desc: 'Pay via PhonePe / G-Pay / Paytm' },
             { id: 'card', label: 'Net Banking / Cards', icon: CreditCard, desc: 'Corporate Secure Gateway' },
           ].map((m) => (
             <button
@@ -215,7 +237,7 @@ export default function DepositPage() {
           disabled={isProcessing}
           className="w-full h-20 rounded-[2rem] bg-primary text-background text-2xl font-black gold-glow hover:scale-[1.01] active:translate-y-1 transition-all border-b-8 border-primary-foreground/20 shadow-2xl"
         >
-          {isProcessing ? "SECURING..." : method === 'qr' ? "PROCEED TO PAY" : `DEPOSIT ₹${amount} NOW`}
+          {isProcessing ? "VERIFYING..." : method === 'upi' ? "OPEN UPI APP" : method === 'qr' ? "PROCEED TO PAY" : `DEPOSIT ₹${amount} NOW`}
         </Button>
         
         <div className="mt-8 p-6 rounded-3xl bg-secondary/20 flex items-center justify-center gap-3 border border-white/5">
