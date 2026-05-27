@@ -7,25 +7,27 @@ import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Play, TrendingUp, Zap, Target, SwatchBook, Swords, Crown } from 'lucide-react';
+import { Play, TrendingUp, Zap, Target, SwatchBook, Swords, Crown, Flame } from 'lucide-react';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 const GAMES = [
   {
     id: 'aviator',
     title: 'AVIATOR',
+    subTitle: 'Fast Payouts',
     icon: Zap,
     color: '#FF4D4D',
     image: PlaceHolderImages.find(img => img.id === 'aviator-hero')?.imageUrl,
     hint: 'CRASH GAME',
-    path: '/games/aviator'
+    path: '/games/aviator',
+    isNew: true
   },
   {
     id: 'wingo',
     title: 'Win Go',
     subTitle: 'Guess the number',
     icon: TrendingUp,
-    color: '#4ADE80',
+    color: '#EAB308',
     image: PlaceHolderImages.find(img => img.id === 'wingo-hero')?.imageUrl,
     hint: 'PREDICTION',
     path: '/games/wingo',
@@ -34,8 +36,9 @@ const GAMES = [
   {
     id: 'tiger-dragon',
     title: 'TIGER VS DRAGON',
+    subTitle: 'Battle Royale',
     icon: Swords,
-    color: '#FB923C',
+    color: '#F97316',
     image: PlaceHolderImages.find(img => img.id === 'tiger-dragon-hero')?.imageUrl,
     hint: 'BATTLE',
     path: '/games/tiger-dragon'
@@ -43,8 +46,9 @@ const GAMES = [
   {
     id: 'fortune-spin',
     title: 'FORTUNE SPIN',
+    subTitle: 'Jackpot Wheel',
     icon: Target,
-    color: '#E1B937',
+    color: '#EAB308',
     image: PlaceHolderImages.find(img => img.id === 'fortune-spin-hero')?.imageUrl,
     hint: 'LUCKY WHEEL',
     path: '/games/fortune-spin'
@@ -52,15 +56,18 @@ const GAMES = [
   {
     id: 'mega-fishing',
     title: 'MEGA FISHING',
+    subTitle: 'Deep Sea Hunt',
     icon: Target,
-    color: '#38BDF8',
+    color: '#0EA5E9',
     image: PlaceHolderImages.find(img => img.id === 'mega-fishing-hero')?.imageUrl,
     hint: 'SHOOTING',
-    path: '/games/mega-fishing'
+    path: '/games/mega-fishing',
+    isRecommended: true
   },
   {
     id: 'teen-patti',
     title: 'TEEN PATTI',
+    subTitle: 'Card Master',
     icon: SwatchBook,
     color: '#A855F7',
     image: PlaceHolderImages.find(img => img.id === 'teen-patti-hero')?.imageUrl,
@@ -71,69 +78,89 @@ const GAMES = [
 
 export function GameGrid() {
   return (
-    <section className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-4 px-4 py-8 max-w-7xl mx-auto">
+    <section className="grid grid-cols-2 lg:grid-cols-3 gap-6 px-4 py-8 max-w-7xl mx-auto">
       {GAMES.map((game, idx) => (
         <motion.div
           key={game.id}
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: idx * 0.1 }}
-          whileHover={{ y: -5 }}
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ delay: idx * 0.05 }}
+          whileHover={{ y: -8, scale: 1.02 }}
+          className="relative"
         >
           <Link href={game.path}>
-            <Card className="group relative overflow-hidden frosted-glass border-white/5 h-48 sm:h-64 cursor-pointer rounded-[2rem]">
+            <Card className="group relative overflow-hidden border-2 border-white/5 h-56 sm:h-72 cursor-pointer rounded-[2.5rem] bg-[#0A0A0A] shadow-2xl transition-all duration-500 hover:border-primary/40 hover:shadow-primary/10">
+              
+              {/* Background Image with optimized overlays */}
               <div className="absolute inset-0 z-0">
                 <Image
                   src={game.image || `https://picsum.photos/seed/${game.id}/600/400`}
                   alt={game.title}
                   fill
-                  className="object-cover transition-transform duration-500 group-hover:scale-110 opacity-40 group-hover:opacity-60"
-                  data-ai-hint={game.id === 'wingo' ? 'lottery balls' : game.hint}
+                  className="object-cover transition-transform duration-700 group-hover:scale-125 opacity-30 group-hover:opacity-50"
+                  data-ai-hint={game.hint}
                 />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0A0A0A] via-[#0A0A0A]/20 to-transparent z-10" />
+                <div className="absolute inset-0 bg-gradient-to-b from-primary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
               </div>
-              <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-background/20 to-transparent z-10" />
-              
-              {/* HOT Badge */}
-              {game.isHot && (
-                <div className="absolute top-0 right-0 z-30">
-                  <div className="bg-gradient-to-l from-orange-600 to-orange-400 text-white text-[10px] font-black px-4 py-1 rounded-bl-2xl uppercase tracking-widest shadow-lg">
-                    HOT
-                  </div>
-                </div>
-              )}
 
-              {/* Crown for Wingo */}
+              {/* Badges and Royal Tags */}
+              <div className="absolute top-0 left-0 right-0 p-5 flex justify-between items-start z-30">
+                {game.isHot ? (
+                   <div className="flex items-center gap-1.5 bg-gradient-to-r from-orange-600 to-red-600 text-white text-[10px] font-black px-4 py-1.5 rounded-full uppercase tracking-widest shadow-[0_0_20px_rgba(234,88,12,0.5)] animate-pulse">
+                     <Flame className="w-3 h-3 fill-current" /> HOT
+                   </div>
+                ) : game.isNew ? (
+                   <div className="bg-gradient-to-r from-blue-600 to-cyan-500 text-white text-[10px] font-black px-4 py-1.5 rounded-full uppercase tracking-widest shadow-[0_0_20px_rgba(6,182,212,0.5)]">
+                     NEW
+                   </div>
+                ) : game.isRecommended ? (
+                   <div className="bg-gradient-to-r from-purple-600 to-indigo-500 text-white text-[10px] font-black px-4 py-1.5 rounded-full uppercase tracking-widest">
+                     TOP
+                   </div>
+                ) : (
+                  <Badge variant="outline" className="text-[9px] border-white/10 bg-black/40 text-muted-foreground font-black tracking-widest px-3 py-1">
+                    {game.hint}
+                  </Badge>
+                )}
+              </div>
+
+              {/* Royal Crown Animation for Wingo */}
               {game.id === 'wingo' && (
-                <div className="absolute top-4 left-1/2 -translate-x-1/2 z-30">
-                  <Crown className="w-6 h-6 text-yellow-500 fill-yellow-500 drop-shadow-[0_0_8px_rgba(234,179,8,0.6)]" />
+                <div className="absolute top-12 left-1/2 -translate-x-1/2 z-30 group-hover:-translate-y-2 transition-transform duration-500">
+                  <motion.div
+                    animate={{ rotate: [0, 5, -5, 0], scale: [1, 1.1, 1] }}
+                    transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
+                  >
+                    <Crown className="w-12 h-12 text-yellow-500 fill-yellow-500 drop-shadow-[0_0_20px_rgba(234,179,8,0.8)]" />
+                  </motion.div>
                 </div>
               )}
               
-              <CardContent className="relative z-20 h-full flex flex-col justify-end p-6">
+              <CardContent className="relative z-20 h-full flex flex-col justify-end p-8">
                 <div className={`flex flex-col ${game.id === 'wingo' ? 'items-center text-center' : 'items-start'}`}>
-                  {game.id !== 'wingo' && (
-                    <Badge variant="outline" className="mb-2 text-[10px] border-primary/20 bg-primary/5 text-primary">
-                      {game.hint}
-                    </Badge>
-                  )}
                   
-                  <h3 className={`font-headline font-bold transition-colors ${game.id === 'wingo' ? 'text-2xl text-yellow-500' : 'text-lg sm:text-2xl text-white group-hover:text-primary'}`}>
+                  <h3 className={`font-headline font-black transition-all duration-300 tracking-tight leading-tight ${game.id === 'wingo' ? 'text-3xl text-yellow-500 group-hover:scale-110 drop-shadow-[0_0_15px_rgba(234,179,8,0.4)]' : 'text-2xl text-white group-hover:text-primary'}`}>
                     {game.title}
                   </h3>
                   
                   {game.subTitle && (
-                    <p className="text-[11px] font-bold text-white/80 uppercase tracking-tight mt-1">
+                    <p className="text-[10px] font-black text-white/50 uppercase tracking-[0.25em] mt-2 group-hover:text-white/80 transition-colors">
                       {game.subTitle}
                     </p>
                   )}
                 </div>
 
-                {game.id !== 'wingo' && (
-                  <div className="absolute bottom-6 right-6 w-10 h-10 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center group-hover:bg-primary group-hover:text-background transition-all">
-                    <Play className="w-5 h-5 fill-current" />
+                {/* Animated Play Button Icon */}
+                <div className="absolute bottom-6 right-6 translate-y-4 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-300">
+                  <div className="w-12 h-12 rounded-2xl bg-primary text-background flex items-center justify-center shadow-[0_0_30px_rgba(225,185,55,0.4)]">
+                    <Play className="w-6 h-6 fill-current" />
                   </div>
-                )}
+                </div>
               </CardContent>
+
+              {/* Premium Glass Reflection Sweep */}
+              <div className="absolute inset-0 pointer-events-none bg-gradient-to-tr from-white/0 via-white/10 to-white/0 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000 ease-in-out" />
             </Card>
           </Link>
         </motion.div>
