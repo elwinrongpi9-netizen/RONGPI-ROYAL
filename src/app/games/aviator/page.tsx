@@ -21,7 +21,7 @@ export default function AviatorPage() {
   
   const [duration, setDuration] = useState<AviatorDuration>(30);
   const [multiplier, setMultiplier] = useState(1.00);
-  const [gameState, setGameState] = useState<'betting' | 'flying' | 'crashed' | 'waiting'>('betting');
+  const [gameState, setGameState] = useState<'betting' | 'flying' | 'crashed' | 'waiting'>('waiting');
   const [timeLeft, setTimeLeft] = useState(0);
   const [betAmount, setBetAmount] = useState(10);
   const [currentBet, setCurrentBet] = useState<number | null>(null);
@@ -33,6 +33,21 @@ export default function AviatorPage() {
   const requestRef = useRef<number>(0);
   const flightStartRef = useRef<number>(0);
   const crashPointRef = useRef<number>(0);
+
+  // Biased Engine Logic
+  const generateCrashPoint = () => {
+    const p = Math.random() * 100;
+    if (p < 50) {
+      // 50% chance: Low (1.01 - 1.50)
+      return 1.01 + Math.random() * 0.49;
+    } else if (p < 80) {
+      // 30% chance: Medium (1.50 - 10.00)
+      return 1.50 + Math.random() * 8.5;
+    } else {
+      // 20% chance: High (10.00 - 2500.00)
+      return 10.0 + Math.pow(Math.random(), 2) * 2490;
+    }
+  };
 
   // Client-side initialization
   useEffect(() => {
@@ -47,7 +62,7 @@ export default function AviatorPage() {
     };
   }, [play, stop]);
 
-  // Sync with real clock
+  // Sync with real clock (24H Running Engine)
   useEffect(() => {
     if (!isClient) return;
     
@@ -57,21 +72,24 @@ export default function AviatorPage() {
       
       const totalSecondsInDay = (now.getHours() * 3600) + (now.getMinutes() * 60) + now.getSeconds();
       const elapsedInRound = totalSecondsInDay % duration;
-      const remaining = duration - elapsedInRound;
       
-      setTimeLeft(remaining);
+      const BETTING_DURATION = 10; // 10 seconds betting countdown
 
-      // Betting phase: first 8 seconds of the round
-      if (elapsedInRound < 8) {
+      if (elapsedInRound < BETTING_DURATION) {
+        // Countdown / Betting Phase
+        setTimeLeft(BETTING_DURATION - elapsedInRound);
         if (gameState !== 'betting') {
           setGameState('betting');
           setMultiplier(1.00);
           stop('flight');
+          crashPointRef.current = generateCrashPoint();
         }
-      } 
-      // Flight phase: starts after 8 seconds
-      else if (elapsedInRound >= 8) {
-        if (gameState === 'betting') {
+      } else {
+        // Flight phase or Post-crash waiting phase
+        const flightTime = elapsedInRound - BETTING_DURATION;
+        setTimeLeft(duration - elapsedInRound);
+
+        if (gameState === 'betting' && flightTime >= 0) {
           startFlight();
         }
       }
@@ -83,8 +101,6 @@ export default function AviatorPage() {
   const startFlight = () => {
     setGameState('flying');
     flightStartRef.current = performance.now();
-    // Deterministic-looking crash point for this period
-    crashPointRef.current = 1.05 + (Math.random() * Math.random() * 8); 
     play('flight', true);
     requestRef.current = requestAnimationFrame(updateMultiplier);
   };
@@ -93,29 +109,35 @@ export default function AviatorPage() {
     if (gameState !== 'flying') return;
     
     const elapsedSeconds = (time - flightStartRef.current) / 1000;
-    const currentMult = Math.pow(1.12, elapsedSeconds);
+    // Multiplier growth curve
+    const currentMult = Math.pow(1.15, elapsedSeconds);
 
-    if (currentMult >= crashPointRef.current) {
-      handleCrash();
+    // Capping safety: Ensure plane crashes before next period starts
+    const maxSafeTime = duration - 12; // 2 seconds buffer before betting
+    const maxSafeMult = Math.pow(1.15, maxSafeTime);
+    const finalCrashPoint = Math.min(crashPointRef.current, maxSafeMult);
+
+    if (currentMult >= finalCrashPoint) {
+      handleCrash(finalCrashPoint);
     } else {
       setMultiplier(currentMult);
       requestRef.current = requestAnimationFrame(updateMultiplier);
     }
   };
 
-  const handleCrash = () => {
+  const handleCrash = (finalValue: number) => {
     setGameState('crashed');
-    setMultiplier(crashPointRef.current);
+    setMultiplier(finalValue);
     play('crash');
     stop('flight');
-    setHistory(h => [crashPointRef.current, ...h].slice(0, 8));
+    setHistory(h => [finalValue, ...h].slice(0, 8));
     setCurrentBet(null);
     if (requestRef.current) cancelAnimationFrame(requestRef.current);
   };
 
   const placeBet = () => {
     if (gameState !== 'betting') {
-      toast({ title: "Betting Closed", description: "Wait for the next round", variant: "destructive" });
+      toast({ title: "Engine Locked", description: "Wait for betting countdown", variant: "destructive" });
       return;
     }
     if (currentBet) return;
@@ -123,7 +145,7 @@ export default function AviatorPage() {
     if (deductFunds(betAmount, 'bet', `Aviator ${duration}s`)) {
       setCurrentBet(betAmount);
       play('bet');
-      toast({ title: "Bet Placed", description: `Wager of ₹${betAmount} confirmed.` });
+      toast({ title: "Bet Accepted", description: `Wager ₹${betAmount} confirmed for takeoff.` });
     } else {
       toast({ title: "Insufficient Balance", variant: "destructive" });
     }
@@ -156,7 +178,7 @@ export default function AviatorPage() {
     const paddedIndex = String(roundIndex).padStart(4, '0');
     
     return {
-      id: `${year}${month}${day}${durationCode}${paddedIndex}`,
+      id: `${year}${month}${day}A${durationCode}${paddedIndex}`,
       modeName: duration === 30 ? '30 SEC' : duration === 60 ? '1 MIN' : duration === 180 ? '3 MIN' : '5 MIN'
     };
   }, [currentDate, duration]);
@@ -170,7 +192,10 @@ export default function AviatorPage() {
       <main className="p-4 max-w-4xl mx-auto space-y-6">
         {/* Mode Selector */}
         <div className="frosted-glass p-2 rounded-2xl border-white/5 bg-black/20">
-          <Tabs value={duration.toString()} onValueChange={(v) => setDuration(parseInt(v) as AviatorDuration)} className="w-full">
+          <Tabs value={duration.toString()} onValueChange={(v) => {
+            setDuration(parseInt(v) as AviatorDuration);
+            setGameState('waiting'); // Reset state on switch
+          }} className="w-full">
             <TabsList className="grid grid-cols-4 h-12 bg-transparent gap-2">
               {[
                 { label: '30S', value: 30 },
@@ -194,7 +219,7 @@ export default function AviatorPage() {
         <div className="relative h-[300px] sm:h-[450px] rounded-[2.5rem] bg-[#0A0A0A] border border-white/5 overflow-hidden flex flex-col items-center justify-center shadow-2xl">
           <div className="absolute inset-0 bg-gradient-to-b from-primary/5 via-transparent to-transparent opacity-50" />
           
-          {/* Status Overlay */}
+          {/* Status Overlay - Betting Countdown */}
           <AnimatePresence>
             {gameState === 'betting' && (
               <motion.div 
@@ -203,10 +228,11 @@ export default function AviatorPage() {
                 exit={{ opacity: 0 }}
                 className="absolute inset-0 z-20 bg-background/60 backdrop-blur-sm flex flex-col items-center justify-center"
               >
-                <div className="text-primary font-black text-2xl uppercase tracking-[0.3em] mb-2 animate-pulse">Wait for next round</div>
-                <div className="text-white text-5xl font-black tabular-nums">
+                <div className="text-primary font-black text-2xl uppercase tracking-[0.3em] mb-2 animate-pulse">TAKEOFF IN</div>
+                <div className="text-white text-7xl font-black tabular-nums">
                    00:{timeLeft.toString().padStart(2, '0')}
                 </div>
+                <div className="mt-4 text-[10px] font-bold text-muted-foreground uppercase tracking-widest">WAGER NOW FOR THE NEXT FLIGHT</div>
               </motion.div>
             )}
           </AnimatePresence>
@@ -219,7 +245,7 @@ export default function AviatorPage() {
             <div className="flex items-center gap-2 bg-black/40 backdrop-blur-md border border-white/10 px-4 py-2 rounded-full">
               <Hash className="w-4 h-4 text-primary" />
               <span className="font-bold text-xs text-white tracking-widest">
-                {periodInfo?.id || "LOADING..."}
+                {periodInfo?.id || "SYNCING..."}
               </span>
             </div>
           </div>
@@ -231,7 +257,7 @@ export default function AviatorPage() {
                   initial={{ opacity: 0, x: 20 }}
                   animate={{ opacity: 1, x: 0 }}
                   key={i} 
-                  className={`text-[10px] font-black px-3 py-1 rounded-full border ${h > 2 ? 'bg-primary/20 border-primary text-primary' : 'bg-secondary border-white/10 text-muted-foreground'}`}
+                  className={`text-[10px] font-black px-3 py-1 rounded-full border ${h > 10 ? 'bg-accent/20 border-accent text-accent' : h > 2 ? 'bg-primary/20 border-primary text-primary' : 'bg-secondary border-white/10 text-muted-foreground'}`}
                 >
                   {h.toFixed(2)}x
                 </motion.span>
@@ -240,9 +266,11 @@ export default function AviatorPage() {
           </div>
 
           <div className="relative z-10 flex flex-col items-center">
-            <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px] mb-2 opacity-50">
-              <Zap className="w-3 h-3" /> {periodInfo?.modeName || 'FLIGHT'} MULTIPLIER
-            </div>
+            {gameState === 'flying' && (
+              <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px] mb-2 opacity-50">
+                <Zap className="w-3 h-3 animate-ping" /> ENGINE POWERED
+              </div>
+            )}
             <motion.div
               key={multiplier}
               className={`text-7xl sm:text-9xl font-headline font-black tabular-nums tracking-tighter ${gameState === 'crashed' ? 'text-destructive drop-shadow-[0_0_30px_rgba(239,68,68,0.5)]' : 'text-white'}`}
@@ -267,10 +295,10 @@ export default function AviatorPage() {
                 y: [0, -15, 0, -5, 0],
                 rotate: [-2, 3, -1, 2, -2]
               }}
-              transition={{ repeat: Infinity, duration: 3, ease: "easeInOut" }}
-              className="absolute bottom-20 left-1/2 -translate-x-1/2 text-primary drop-shadow-[0_0_20px_rgba(225,185,55,0.4)]"
+              transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
+              className="absolute bottom-20 left-1/2 -translate-x-1/2 text-primary drop-shadow-[0_0_30px_rgba(225,185,55,0.6)]"
             >
-              <Plane size={80} fill="currentColor" />
+              <Plane size={90} fill="currentColor" />
             </motion.div>
           )}
 
@@ -315,9 +343,9 @@ export default function AviatorPage() {
               <Button 
                 onClick={placeBet}
                 disabled={gameState !== 'betting' || !!currentBet}
-                className={`w-full h-20 rounded-2xl text-background text-2xl font-black border-b-8 transition-all uppercase tracking-widest ${currentBet ? 'bg-secondary text-muted-foreground border-transparent' : 'bg-primary gold-glow border-primary-foreground/20'}`}
+                className={`w-full h-20 rounded-2xl text-background text-2xl font-black border-b-8 transition-all uppercase tracking-widest ${currentBet ? 'bg-secondary text-muted-foreground border-transparent' : 'bg-primary gold-glow border-primary-foreground/20 shadow-[0_10px_30px_rgba(225,185,55,0.2)]'}`}
               >
-                {currentBet ? 'BET CONFIRMED' : gameState === 'betting' ? 'PLACE BET' : 'WAITING...'}
+                {currentBet ? 'BET CONFIRMED' : gameState === 'betting' ? 'PLACE BET' : 'WAIT FOR ENGINE...'}
               </Button>
             )}
           </div>
@@ -325,10 +353,25 @@ export default function AviatorPage() {
           <div className="frosted-glass p-8 rounded-[2rem] border-white/10 flex flex-col justify-between">
             <div>
               <h3 className="text-xs font-black text-primary mb-4 flex items-center gap-2 uppercase tracking-widest">
-                <Info className="w-4 h-4" /> Flight Strategy
+                <Info className="w-4 h-4" /> ENGINE DISTRIBUTION
               </h3>
               <div className="space-y-4">
-                {tips.length > 0 ? tips.map((tip, i) => (
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                   <span>Low (1.1x - 1.5x)</span>
+                   <span className="font-black text-primary">50%</span>
+                </div>
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                   <span>Medium (2x - 10x)</span>
+                   <span className="font-black text-primary">30%</span>
+                </div>
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                   <span>High (50x - 2500x)</span>
+                   <span className="font-black text-primary">20%</span>
+                </div>
+              </div>
+              
+              <div className="mt-6 pt-6 border-t border-white/5 space-y-3">
+                {tips.slice(0, 3).map((tip, i) => (
                   <motion.div 
                     initial={{ opacity: 0, x: -10 }}
                     animate={{ opacity: 1, x: 0 }}
@@ -336,22 +379,17 @@ export default function AviatorPage() {
                     key={i} 
                     className="flex gap-4 text-xs text-muted-foreground leading-relaxed"
                   >
-                    <div className="w-2 h-2 bg-primary rounded-full mt-1 shrink-0" />
+                    <div className="w-1.5 h-1.5 bg-primary rounded-full mt-1.5 shrink-0" />
                     <p>{tip}</p>
                   </motion.div>
-                )) : (
-                  <div className="space-y-2">
-                    <div className="h-4 bg-white/5 rounded-md animate-pulse w-full" />
-                    <div className="h-4 bg-white/5 rounded-md animate-pulse w-4/5" />
-                  </div>
-                )}
+                ))}
               </div>
             </div>
             
             <div className="mt-8 flex items-center justify-between pt-6 border-t border-white/5">
               <div className="flex items-center gap-3">
                 <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-                <span className="text-[10px] font-bold text-muted-foreground uppercase">1,482 Players Airborne</span>
+                <span className="text-[10px] font-bold text-muted-foreground uppercase">1,927 Engines Online</span>
               </div>
               <div className="flex gap-4">
                 <History className="w-4 h-4 text-muted-foreground hover:text-primary cursor-pointer transition-colors" />
@@ -364,3 +402,4 @@ export default function AviatorPage() {
     </div>
   );
 }
+
