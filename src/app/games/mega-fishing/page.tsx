@@ -30,7 +30,7 @@ export default function MegaFishingPage() {
   const { toast } = useToast();
   const { play, stop, isMuted, toggleMute } = useAudio();
   
-  const [betAmount, setBetAmount] = useState(10);
+  const [betAmount, setBetAmount] = useState(0.1);
   const [fishList, setFishList] = useState<Fish[]>([]);
   const [tips, setTips] = useState<string[]>([]);
   const [isMounted, setIsMounted] = useState(false);
@@ -51,52 +51,53 @@ export default function MegaFishingPage() {
 
     const spawnInterval = setInterval(() => {
       setFishList(prev => {
-        if (prev.length >= 20) return prev;
+        if (prev.length >= 15) return prev;
         
         const p = Math.random();
         let type: Fish['type'] = 'small';
         let emoji = '🐟';
         let multiplier = 2;
 
-        if (p > 0.95) {
+        if (p > 0.96) {
           type = 'boss';
           emoji = '🦈';
           multiplier = 100;
-        } else if (p > 0.85) {
+        } else if (p > 0.88) {
           type = 'rare';
           emoji = '🦑';
           multiplier = 25;
-        } else if (p > 0.7) {
+        } else if (p > 0.75) {
           type = 'large';
           emoji = '🐋';
           multiplier = 10;
-        } else if (p > 0.4) {
+        } else if (p > 0.45) {
           type = 'medium';
           emoji = '🐠';
           multiplier = 5;
         }
 
+        // Slower speed as requested
         const newFish: Fish = {
           id: Date.now() + Math.random(),
           type,
           x: -15,
           y: Math.random() * 70 + 15,
-          speed: Math.random() * 1.5 + 0.5,
+          speed: Math.random() * 0.2 + 0.1,
           direction: 1,
           multiplier,
           emoji
         };
         return [...prev, newFish];
       });
-    }, 1500);
+    }, 2000);
 
     const moveInterval = setInterval(() => {
       setFishList(prev => prev.map(f => ({
         ...f,
         x: f.x + f.speed,
-        y: f.y + Math.sin(f.x / 40) * 1.5
+        y: f.y + Math.sin(f.x / 50) * 1.0
       })).filter(f => f.x < 115));
-    }, 40);
+    }, 50);
 
     return () => {
       clearInterval(spawnInterval);
@@ -117,7 +118,6 @@ export default function MegaFishingPage() {
       const clickX = ((e.clientX - rect.left) / rect.width) * 100;
       const clickY = ((e.clientY - rect.top) / rect.height) * 100;
 
-      // Find the fish closest to the click
       const hitFish = fishList.find(f => {
         const dx = Math.abs(f.x - clickX);
         const dy = Math.abs(f.y - clickY);
@@ -126,9 +126,8 @@ export default function MegaFishingPage() {
       });
 
       if (hitFish) {
-        // Probability logic
-        const baseFactor = hitFish.type === 'boss' ? 5 : 2;
-        const successChance = Math.min(95, (betAmount / (hitFish.multiplier * baseFactor)) * 100);
+        const baseFactor = hitFish.type === 'boss' ? 8 : 3;
+        const successChance = Math.min(95, (betAmount / (hitFish.multiplier * baseFactor)) * 500);
         
         if (Math.random() * 100 < successChance) {
           const win = betAmount * hitFish.multiplier;
@@ -147,7 +146,7 @@ export default function MegaFishingPage() {
     }
   };
 
-  if (!isClientMounted()) return null;
+  if (!isMounted) return null;
 
   return (
     <div className="min-h-screen bg-[#000814] pb-20 overflow-x-hidden">
@@ -170,7 +169,6 @@ export default function MegaFishingPage() {
                 priority
                />
              )}
-             <div className="absolute top-0 left-0 right-0 h-64 bg-gradient-to-b from-blue-400/10 to-transparent animate-pulse" />
           </div>
 
           <div className="absolute top-6 left-6 right-6 z-20 flex items-center justify-between pointer-events-none">
@@ -182,7 +180,7 @@ export default function MegaFishingPage() {
                 <Coins className="w-5 h-5 text-primary animate-bounce" />
                 <div className="flex flex-col">
                   <span className="text-[10px] font-black text-primary/60 uppercase tracking-widest leading-none">Session Wager</span>
-                  <span className="text-sm font-black text-white">₹{sessionWager.toLocaleString()}</span>
+                  <span className="text-sm font-black text-white">₹{sessionWager.toLocaleString(undefined, { minimumFractionDigits: 1 })}</span>
                 </div>
               </div>
             </div>
@@ -245,11 +243,11 @@ export default function MegaFishingPage() {
           <div className="lg:col-span-2 frosted-glass p-6 sm:p-8 rounded-[2.5rem] border-white/10 space-y-6 bg-black/40">
             <div className="flex flex-col sm:flex-row items-center justify-between gap-6">
                <div className="space-y-1 text-center sm:text-left">
-                 <h3 className="text-xs font-black text-primary uppercase tracking-[0.3em]">CANNON POWER</h3>
-                 <p className="text-[10px] text-muted-foreground font-bold uppercase">Higher wager increases capture success rate</p>
+                 <h3 className="text-xs font-black text-primary uppercase tracking-[0.3em]">CANNON AMMO</h3>
+                 <p className="text-[10px] text-muted-foreground font-bold uppercase">Ammo power: 0.1 - 20 Limit</p>
                </div>
                <div className="flex flex-wrap justify-center items-center gap-3">
-                 {[10, 50, 100, 500, 1000].map(amt => (
+                 {[0.1, 0.5, 1, 2, 5, 10, 20].map(amt => (
                    <Button 
                     key={amt} 
                     variant="ghost" 
@@ -268,14 +266,14 @@ export default function MegaFishingPage() {
             <Button 
               className="w-full h-20 rounded-3xl bg-primary text-background text-2xl font-black gold-glow border-b-8 border-primary-foreground/20 hover:translate-y-1 transition-all uppercase tracking-[0.2em]"
             >
-              TAP THE DEEP TO FIRE
+              🔫 TAP TO FIRE AMMO
             </Button>
           </div>
 
           <div className="frosted-glass p-8 rounded-[2.5rem] border-white/10 flex flex-col justify-between bg-black/40">
             <div>
               <h3 className="text-xs font-black text-primary mb-6 flex items-center gap-2 uppercase tracking-[0.3em]">
-                <Waves className="w-5 h-5" /> STRATEGY INTEL
+                <Waves className="w-5 h-5" /> ROYAL STRATEGY
               </h3>
               <div className="space-y-3">
                 {tips.slice(0, 3).map((tip, i) => (
@@ -296,7 +294,7 @@ export default function MegaFishingPage() {
             <div className="mt-8 pt-6 border-t border-white/10 flex items-center justify-between">
                <div className="flex items-center gap-2">
                  <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse shadow-[0_0_5px_rgba(34,197,94,0.8)]" />
-                 <span className="text-[10px] font-black text-white/40 uppercase tracking-widest">Global Fleet Sync</span>
+                 <span className="text-[10px] font-black text-white/40 uppercase tracking-widest">Aura Fleet Active</span>
                </div>
                <Anchor className="w-5 h-5 text-primary/30" />
             </div>
@@ -305,10 +303,4 @@ export default function MegaFishingPage() {
       </main>
     </div>
   );
-}
-
-function isClientMounted() {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-  return mounted;
 }
