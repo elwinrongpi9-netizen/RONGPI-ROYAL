@@ -1,7 +1,7 @@
 
 "use client"
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { WalletHeader } from '@/components/wallet-header';
 import { useWallet } from '@/lib/wallet-context';
 import { Button } from '@/components/ui/button';
@@ -50,13 +50,19 @@ export default function MegaFishingPage() {
   const [muzzleFlash, setMuzzleFlash] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const isMouseDownRef = useRef(false);
+  const fireIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  
   const heroImage = PlaceHolderImages.find(img => img.id === 'mega-fishing-hero');
 
   useEffect(() => {
     setIsMounted(true);
     playerGameStrategyTips({ gameName: 'Mega Fishing' }).then(res => setTips(res.tips));
     play('bgm', true);
-    return () => stop('bgm');
+    return () => {
+      stop('bgm');
+      if (fireIntervalRef.current) clearInterval(fireIntervalRef.current);
+    };
   }, [play, stop]);
 
   useEffect(() => {
@@ -94,7 +100,7 @@ export default function MegaFishingPage() {
           type,
           x: -15,
           y: Math.random() * 60 + 10,
-          speed: Math.random() * 0.12 + 0.04,
+          speed: Math.random() * 0.08 + 0.03, // Slower fish speed for precision
           direction: 1,
           multiplier,
           emoji
@@ -131,18 +137,16 @@ export default function MegaFishingPage() {
     setRotation(angle + 90);
   };
 
-  const shoot = async (e: React.MouseEvent) => {
+  const executeShot = useCallback(() => {
     if (!isMounted) return;
     
+    // We use the current mousePos state which is updated by handleMouseMove
+    const targetX = mousePos.x;
+    const targetY = mousePos.y;
+
     if (deductFunds(betAmount, 'bet', 'Mega Fishing')) {
       play('shoot');
       setSessionWager(s => s + betAmount);
-
-      const rect = containerRef.current?.getBoundingClientRect();
-      if (!rect) return;
-
-      const clickX = ((e.clientX - rect.left) / rect.width) * 100;
-      const clickY = ((e.clientY - rect.top) / rect.height) * 100;
 
       // Create bullet animation
       const bulletId = Date.now() + Math.random();
@@ -150,8 +154,8 @@ export default function MegaFishingPage() {
         id: bulletId,
         startX: 50,
         startY: 100,
-        endX: clickX,
-        endY: clickY
+        endX: targetX,
+        endY: targetY
       };
       setBullets(prev => [...prev, newBullet]);
       setTimeout(() => {
@@ -161,55 +165,93 @@ export default function MegaFishingPage() {
       // Recoil and Flash
       setMuzzleFlash(true);
       cannonControls.start({
-        y: 30,
+        y: 20,
         transition: { duration: 0.05 }
       }).then(() => {
         cannonControls.start({
           y: 0,
-          transition: { type: 'spring', stiffness: 200, damping: 10 }
+          transition: { type: 'spring', stiffness: 300, damping: 15 }
         });
       });
       setTimeout(() => setMuzzleFlash(false), 80);
 
-      const hitFish = fishList.find(f => {
-        const dx = Math.abs(f.x - clickX);
-        const dy = Math.abs(f.y - clickY);
-        const radius = f.type === 'boss' ? 12 : f.type === 'large' ? 8 : 5;
-        return dx < radius && dy < radius;
-      });
+      // Check for hits
+      setFishList(currentFish => {
+        const hitIndex = currentFish.findIndex(f => {
+          const dx = Math.abs(f.x - targetX);
+          const dy = Math.abs(f.y - targetY);
+          const radius = f.type === 'boss' ? 12 : f.type === 'large' ? 8 : 5;
+          return dx < radius && dy < radius;
+        });
 
-      if (hitFish) {
-        const baseFactor = hitFish.type === 'boss' ? 12 : 5;
-        const successChance = Math.min(95, (betAmount / (hitFish.multiplier * baseFactor)) * 1200);
-        
-        if (Math.random() * 100 < successChance) {
-          const win = betAmount * hitFish.multiplier;
-          addFunds(win, 'win', 'Mega Fishing');
-          play('win');
-          play('splash');
-          setFishList(prev => prev.filter(f => f.id !== hitFish.id));
-          toast({ 
-            title: "ROYAL CATCH!", 
-            description: `Captured ${hitFish.emoji} for ₹${win.toFixed(2)}!` 
-          });
+        if (hitIndex !== -1) {
+          const hitFish = currentFish[hitIndex];
+          const baseFactor = hitFish.type === 'boss' ? 15 : 8;
+          const successChance = Math.min(95, (betAmount / (hitFish.multiplier * baseFactor)) * 1500);
+          
+          if (Math.random() * 100 < successChance) {
+            const win = betAmount * hitFish.multiplier;
+            // Execute win logic outside of setFishList to avoid state update during render
+            setTimeout(() => {
+              addFunds(win, 'win', 'Mega Fishing');
+              play('win');
+              play('splash');
+              toast({ 
+                title: "ROYAL CATCH!", 
+                description: `Captured ${hitFish.emoji} for ₹${win.toFixed(2)}!` 
+              });
+            }, 0);
+            return currentFish.filter((_, i) => i !== hitIndex);
+          }
         }
-      }
+        return currentFish;
+      });
     } else {
+      if (isMouseDownRef.current) {
+        isMouseDownRef.current = false;
+        if (fireIntervalRef.current) clearInterval(fireIntervalRef.current);
+      }
       toast({ title: "Insufficient Balance", variant: "destructive" });
+    }
+  }, [isMounted, betAmount, mousePos, deductFunds, addFunds, play, cannonControls, toast]);
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    // Only fire if clicking the water area
+    if (e.button !== 0) return; // Only left click
+    
+    isMouseDownRef.current = true;
+    executeShot(); // Fire immediately on first click
+    
+    // Set up continuous firing
+    if (fireIntervalRef.current) clearInterval(fireIntervalRef.current);
+    fireIntervalRef.current = setInterval(() => {
+      if (isMouseDownRef.current) {
+        executeShot();
+      }
+    }, 200); // 5 shots per second
+  };
+
+  const handleMouseUp = () => {
+    isMouseDownRef.current = false;
+    if (fireIntervalRef.current) {
+      clearInterval(fireIntervalRef.current);
+      fireIntervalRef.current = null;
     }
   };
 
   if (!isMounted) return null;
 
   return (
-    <div className="min-h-screen bg-[#000814] pb-20 overflow-x-hidden">
+    <div className="min-h-screen bg-[#000814] pb-20 overflow-x-hidden select-none">
       <WalletHeader />
       
       <main className="p-0 sm:p-4 max-w-full mx-auto space-y-4">
         <div 
           ref={containerRef}
           onMouseMove={handleMouseMove}
-          onClick={shoot}
+          onMouseDown={handleMouseDown}
+          onMouseUp={handleMouseUp}
+          onMouseLeave={handleMouseUp}
           className="relative w-full h-[calc(100vh-320px)] min-h-[550px] bg-[#001D3D] overflow-hidden cursor-none shadow-[inset_0_0_100px_rgba(0,0,0,0.8)] border-b-4 border-primary/20"
         >
           {/* Crosshair */}
@@ -217,7 +259,7 @@ export default function MegaFishingPage() {
             className="absolute z-50 pointer-events-none transition-transform duration-75"
             style={{ left: `${mousePos.x}%`, top: `${mousePos.y}%`, transform: 'translate(-50%, -50%)' }}
           >
-            <div className="relative group">
+            <div className="relative">
               <Crosshair className="w-10 h-10 text-primary animate-pulse" />
               <div className="absolute inset-0 bg-primary/20 rounded-full blur-xl scale-150 animate-ping" />
               <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-1 h-1 bg-white rounded-full" />
@@ -245,7 +287,7 @@ export default function MegaFishingPage() {
                 initial={{ left: `${bullet.startX}%`, top: `${bullet.startY}%`, scale: 0.5 }}
                 animate={{ left: `${bullet.endX}%`, top: `${bullet.endY}%`, scale: 1.2 }}
                 exit={{ opacity: 0, scale: 2 }}
-                transition={{ duration: 0.2, ease: "linear" }}
+                transition={{ duration: 0.25, ease: "linear" }}
                 className="absolute w-4 h-4 z-40 pointer-events-none"
               >
                 <div className="w-full h-full bg-primary rounded-full shadow-[0_0_15px_rgba(225,185,55,1)] flex items-center justify-center">
@@ -367,12 +409,12 @@ export default function MegaFishingPage() {
 
             <div className="relative group">
               <div className="absolute inset-0 bg-primary/20 rounded-[2.5rem] blur-2xl animate-pulse group-hover:bg-primary/30 transition-all" />
-              <Button 
-                className="relative w-full h-24 rounded-[2.5rem] bg-primary text-background text-2xl font-black gold-glow border-b-8 border-primary-foreground/20 hover:translate-y-1 active:translate-y-2 transition-all uppercase tracking-[0.3em] overflow-hidden"
+              <div 
+                className="relative w-full h-24 rounded-[2.5rem] bg-primary text-background text-2xl font-black gold-glow border-b-8 border-primary-foreground/20 flex items-center justify-center transition-all uppercase tracking-[0.3em] overflow-hidden cursor-default"
               >
                 <div className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/10 to-white/0 -translate-x-full animate-[shimmer_2s_infinite]" />
-                🔫 CLICK ON WATER TO SHOOT
-              </Button>
+                🔫 HOLD ON WATER TO SHOOT
+              </div>
             </div>
           </div>
 
@@ -402,3 +444,4 @@ export default function MegaFishingPage() {
     </div>
   );
 }
+
