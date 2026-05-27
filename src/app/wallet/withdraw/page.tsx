@@ -8,8 +8,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useWallet } from '@/lib/wallet-context';
 import { useToast } from '@/hooks/use-toast';
-import { Landmark, ArrowDownCircle, ShieldCheck, HelpCircle, CheckCircle2 } from 'lucide-react';
+import { Landmark, ArrowDownCircle, ShieldCheck, HelpCircle, CheckCircle2, Smartphone, CreditCard, ChevronRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { cn } from '@/lib/utils';
 
 const MAJOR_BANKS = [
   "State Bank of India (SBI)",
@@ -29,12 +30,14 @@ export default function WithdrawPage() {
   const { toast } = useToast();
   
   const [amount, setAmount] = useState('');
+  const [method, setMethod] = useState<'upi' | 'bank'>('upi');
   const [bankDetails, setBankDetails] = useState({
     accountNumber: '',
     ifscCode: '',
     bankName: '',
     holderName: ''
   });
+  const [upiId, setUpiId] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
 
@@ -52,13 +55,19 @@ export default function WithdrawPage() {
       return;
     }
 
-    if (!bankDetails.accountNumber || !bankDetails.ifscCode || !bankDetails.holderName) {
+    if (method === 'upi' && !upiId.includes('@')) {
+      toast({ title: "Invalid UPI ID", variant: "destructive" });
+      return;
+    }
+
+    if (method === 'bank' && (!bankDetails.accountNumber || !bankDetails.ifscCode || !bankDetails.holderName)) {
       toast({ title: "Incomplete Details", variant: "destructive" });
       return;
     }
 
     setIsSubmitting(true);
-    const result = await withdrawFunds(numAmt, bankDetails);
+    const details = method === 'upi' ? { upiId } : bankDetails;
+    const result = await withdrawFunds(numAmt, details);
     
     if (result.success) {
       setIsSuccess(true);
@@ -83,11 +92,11 @@ export default function WithdrawPage() {
           </motion.div>
           <h2 className="text-3xl font-headline font-bold text-white uppercase tracking-tight">Request Received</h2>
           <p className="text-muted-foreground text-sm leading-relaxed">
-            Your withdrawal of <span className="text-primary font-bold">₹{amount}</span> is being processed by the bank server. 
-            Funds will reflect in your account within 1-2 hours.
+            Your withdrawal of <span className="text-primary font-bold">₹{amount}</span> is being processed by the Royal Treasury. 
+            Funds will reflect in your {method.toUpperCase()} account within 1-2 hours.
           </p>
           <Button 
-            className="w-full h-14 rounded-2xl bg-primary text-background font-bold"
+            className="w-full h-14 rounded-2xl bg-primary text-background font-black border-b-4 border-primary-foreground/20"
             onClick={() => window.location.href = "/"}
           >
             BACK TO LOBBY
@@ -106,120 +115,169 @@ export default function WithdrawPage() {
           <motion.div 
             initial={{ y: -10, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
-            className="w-16 h-16 bg-accent/20 rounded-2xl flex items-center justify-center text-accent mb-4"
+            className="w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center text-primary mb-4 border border-primary/20"
           >
             <ArrowDownCircle size={32} />
           </motion.div>
-          <h1 className="font-headline text-3xl font-bold text-white">WITHDRAW FUNDS</h1>
-          <p className="text-[10px] text-muted-foreground uppercase tracking-[0.2em] mt-2">All India Instant Bank Transfer</p>
+          <h1 className="font-headline text-3xl font-black text-white uppercase tracking-tight">Withdraw Funds</h1>
+          <p className="text-[10px] text-muted-foreground uppercase tracking-[0.2em] mt-2">Instant Settlement • 24/7 Service</p>
         </div>
 
-        <div className="frosted-glass rounded-3xl p-8 border-white/5 space-y-6">
-          <div className="space-y-1">
+        {/* Amount Input */}
+        <div className="frosted-glass rounded-[2.5rem] p-8 border-white/10 shadow-2xl bg-black/40">
+          <div className="flex justify-between items-center mb-6">
             <Label className="text-[10px] font-black text-primary uppercase tracking-widest">Withdrawal Amount</Label>
-            <div className="relative">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-2xl font-black text-primary">₹</span>
-              <Input 
-                type="number"
-                placeholder="0.00"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                className="h-16 pl-10 text-3xl font-black bg-black/40 border-white/5 rounded-2xl focus-visible:ring-primary"
-              />
-            </div>
-            <div className="flex justify-between items-center px-1">
-              <span className="text-[10px] font-bold text-muted-foreground uppercase">Available: ₹{mainBalance.toLocaleString()}</span>
-              <button 
-                onClick={() => setAmount(mainBalance.toString())}
-                className="text-[10px] font-bold text-primary uppercase hover:underline"
-              >
-                Withdraw All
-              </button>
-            </div>
+            <span className="text-[9px] font-bold text-muted-foreground uppercase">Min ₹500</span>
           </div>
-
-          <form onSubmit={handleWithdraw} className="space-y-4 pt-4 border-t border-white/5">
-            <div className="space-y-2">
-              <Label className="text-[10px] font-bold text-muted-foreground uppercase">Account Holder Name</Label>
-              <Input 
-                placeholder="AS PER BANK RECORDS" 
-                value={bankDetails.holderName}
-                onChange={(e) => setBankDetails({...bankDetails, holderName: e.target.value})}
-                className="bg-black/20 border-white/5 h-12 rounded-xl"
-              />
+          <div className="relative mb-6">
+            <span className="absolute left-6 top-1/2 -translate-y-1/2 text-3xl font-black text-primary">₹</span>
+            <Input 
+              type="number"
+              placeholder="0.00"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              className="h-20 pl-14 text-4xl font-black bg-black/60 border-white/5 rounded-3xl focus-visible:ring-primary tracking-tighter"
+            />
+          </div>
+          <div className="flex justify-between items-center px-2">
+            <div className="flex flex-col">
+              <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest">Available Balance</span>
+              <span className="text-xl font-black text-white">₹{mainBalance.toLocaleString()}</span>
             </div>
+            <Button 
+              variant="outline"
+              size="sm"
+              onClick={() => setAmount(mainBalance.toString())}
+              className="rounded-xl border-primary/30 text-primary font-black uppercase text-[10px] px-6"
+            >
+              Withdraw All
+            </Button>
+          </div>
+        </div>
 
-            <div className="space-y-2">
-              <Label className="text-[10px] font-bold text-muted-foreground uppercase">Account Number</Label>
-              <Input 
-                type="text"
-                placeholder="9-18 DIGITS" 
-                value={bankDetails.accountNumber}
-                onChange={(e) => setBankDetails({...bankDetails, accountNumber: e.target.value})}
-                className="bg-black/20 border-white/5 h-12 rounded-xl"
-              />
-            </div>
+        {/* Method Selector */}
+        <div className="grid grid-cols-2 gap-4">
+          <button
+            onClick={() => setMethod('upi')}
+            className={cn(
+              "p-6 rounded-[2rem] border-2 transition-all flex flex-col items-center gap-3",
+              method === 'upi' ? "bg-primary/10 border-primary shadow-lg scale-[1.02]" : "frosted-glass border-white/5 opacity-60"
+            )}
+          >
+            <Smartphone className={method === 'upi' ? "text-primary" : "text-muted-foreground"} />
+            <span className="text-[10px] font-black uppercase tracking-widest">UPI Transfer</span>
+          </button>
+          <button
+            onClick={() => setMethod('bank')}
+            className={cn(
+              "p-6 rounded-[2rem] border-2 transition-all flex flex-col items-center gap-3",
+              method === 'bank' ? "bg-primary/10 border-primary shadow-lg scale-[1.02]" : "frosted-glass border-white/5 opacity-60"
+            )}
+          >
+            <Landmark className={method === 'bank' ? "text-primary" : "text-muted-foreground"} />
+            <span className="text-[10px] font-black uppercase tracking-widest">Bank Card</span>
+          </button>
+        </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label className="text-[10px] font-bold text-muted-foreground uppercase">IFSC Code</Label>
-                <Input 
-                  placeholder="SBIN00XXXX" 
-                  value={bankDetails.ifscCode}
-                  onChange={(e) => setBankDetails({...bankDetails, ifscCode: e.target.value.toUpperCase()})}
-                  className="bg-black/20 border-white/5 h-12 rounded-xl"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-[10px] font-bold text-muted-foreground uppercase">Bank Name</Label>
-                <select 
-                  className="w-full h-12 bg-black/20 border border-white/5 rounded-xl text-xs px-3 text-white outline-none focus:border-primary"
-                  value={bankDetails.bankName}
-                  onChange={(e) => setBankDetails({...bankDetails, bankName: e.target.value})}
+        {/* Details Form */}
+        <div className="frosted-glass rounded-[2.5rem] p-8 border-white/10 shadow-2xl bg-black/40">
+          <form onSubmit={handleWithdraw} className="space-y-6">
+            <AnimatePresence mode="wait">
+              {method === 'upi' ? (
+                <motion.div
+                  key="upi-form"
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 10 }}
+                  className="space-y-4"
                 >
-                  <option value="" disabled>SELECT BANK</option>
-                  {MAJOR_BANKS.map(bank => <option key={bank} value={bank}>{bank}</option>)}
-                  <option value="Other">Other Bank</option>
-                </select>
-              </div>
-            </div>
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-2">UPI ID</Label>
+                    <Input 
+                      placeholder="e.g., royal@upi" 
+                      value={upiId}
+                      onChange={(e) => setUpiId(e.target.value)}
+                      className="bg-black/20 border-white/5 h-14 rounded-2xl text-center font-black"
+                    />
+                  </div>
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="bank-form"
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 10 }}
+                  className="space-y-4"
+                >
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-2">Holder Name</Label>
+                    <Input 
+                      placeholder="FULL NAME" 
+                      value={bankDetails.holderName}
+                      onChange={(e) => setBankDetails({...bankDetails, holderName: e.target.value.toUpperCase()})}
+                      className="bg-black/20 border-white/5 h-12 rounded-xl text-xs font-bold"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-2">Account Number</Label>
+                    <Input 
+                      placeholder="9-18 DIGITS" 
+                      value={bankDetails.accountNumber}
+                      onChange={(e) => setBankDetails({...bankDetails, accountNumber: e.target.value})}
+                      className="bg-black/20 border-white/5 h-12 rounded-xl text-xs font-bold"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-2">IFSC Code</Label>
+                      <Input 
+                        placeholder="SBIN00XXXX" 
+                        value={bankDetails.ifscCode}
+                        onChange={(e) => setBankDetails({...bankDetails, ifscCode: e.target.value.toUpperCase()})}
+                        className="bg-black/20 border-white/5 h-12 rounded-xl text-xs font-bold"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-2">Bank Name</Label>
+                      <select 
+                        className="w-full h-12 bg-black/20 border border-white/5 rounded-xl text-[10px] px-3 text-white outline-none focus:border-primary font-bold"
+                        value={bankDetails.bankName}
+                        onChange={(e) => setBankDetails({...bankDetails, bankName: e.target.value})}
+                      >
+                        <option value="" disabled>SELECT BANK</option>
+                        {MAJOR_BANKS.map(bank => <option key={bank} value={bank}>{bank}</option>)}
+                        <option value="Other">Other Bank</option>
+                      </select>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             <Button 
               type="submit"
               disabled={isSubmitting}
-              className="w-full h-16 rounded-2xl bg-primary text-background text-xl font-black gold-glow mt-4 shadow-2xl"
+              className="w-full h-20 rounded-[2rem] bg-primary text-background text-2xl font-black gold-glow border-b-8 border-primary-foreground/20 shadow-2xl hover:scale-[1.01] transition-all uppercase tracking-widest"
             >
-              {isSubmitting ? "PROCESSING..." : `WITHDRAW ₹${amount || '0'}`}
+              {isSubmitting ? "REQUESTING..." : `WITHDRAW ₹${amount || '0'}`}
             </Button>
           </form>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
-          <div className="frosted-glass p-4 rounded-2xl flex items-center gap-3 border-white/5">
-            <ShieldCheck className="text-primary w-5 h-5" />
-            <div className="flex flex-col">
-              <span className="text-[9px] font-black text-white uppercase">Secured</span>
-              <span className="text-[8px] text-muted-foreground uppercase">SSL Encryption</span>
-            </div>
-          </div>
-          <div className="frosted-glass p-4 rounded-2xl flex items-center gap-3 border-white/5">
-            <Landmark className="text-primary w-5 h-5" />
-            <div className="flex flex-col">
-              <span className="text-[9px] font-black text-white uppercase">Direct</span>
-              <span className="text-[8px] text-muted-foreground uppercase">IMPS / NEFT</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="p-6 bg-secondary/20 rounded-2xl space-y-3">
+        <div className="p-6 bg-secondary/10 rounded-3xl space-y-3 border border-white/5">
           <div className="flex items-center gap-2 text-primary">
-            <HelpCircle size={14} />
-            <span className="text-[10px] font-black uppercase tracking-widest">Withdrawal Policy</span>
+            <ShieldCheck size={16} />
+            <span className="text-[10px] font-black uppercase tracking-widest">Royal Withdrawal Policy</span>
           </div>
           <ul className="space-y-1.5">
-            {["Minimum amount: ₹500", "Maximum amount: ₹1,00,000", "Processing time: 1-2 hours", "Ensure bank details match your profile"].map((txt, i) => (
-              <li key={i} className="text-[9px] text-muted-foreground uppercase flex items-center gap-2">
-                <div className="w-1 h-1 bg-primary rounded-full" /> {txt}
+            {[
+              "Minimum withdrawal amount is ₹500.",
+              "Processing takes 1-2 hours for all methods.",
+              "Ensure UPI ID or Bank details are 100% correct.",
+              "Withdrawals are monitored for platform integrity."
+            ].map((txt, i) => (
+              <li key={i} className="text-[9px] text-muted-foreground font-bold uppercase flex items-center gap-2 leading-relaxed">
+                <div className="w-1.5 h-1.5 bg-primary rounded-full shrink-0" /> {txt}
               </li>
             ))}
           </ul>

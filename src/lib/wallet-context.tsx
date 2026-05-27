@@ -42,7 +42,7 @@ type WalletContextType = {
   transactions: Transaction[];
   addFunds: (amount: number, type?: Transaction['type'], game?: string) => void;
   deductFunds: (amount: number, type?: Transaction['type'], game?: string) => boolean;
-  withdrawFunds: (amount: number, bankDetails: any) => Promise<{ success: boolean; message: string }>;
+  withdrawFunds: (amount: number, withdrawDetails: any) => Promise<{ success: boolean; message: string }>;
   processReferral: (code: string) => Promise<{ success: boolean; message: string }>;
   vipLevel: number;
   inviteCode: string;
@@ -131,7 +131,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     return true;
   };
 
-  const withdrawFunds = async (amount: number, bankDetails: any) => {
+  const withdrawFunds = async (amount: number, withdrawDetails: any) => {
     if ((profile?.mainBalance || 0) < amount) {
       return { success: false, message: "Insufficient balance" };
     }
@@ -141,6 +141,14 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       mainBalance: increment(-amount)
     });
 
+    // Format details based on method
+    let displayDetails = "";
+    if (withdrawDetails.upiId) {
+      displayDetails = `UPI: ${withdrawDetails.upiId}`;
+    } else {
+      displayDetails = `Bank: ${withdrawDetails.bankName} | A/C: ${withdrawDetails.accountNumber.slice(-4)}`;
+    }
+
     // Log Pending Withdrawal
     await addDoc(collection(db, 'transactions'), {
       userId: MOCK_UID,
@@ -148,7 +156,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       amount: -amount,
       timestamp: serverTimestamp(),
       status: 'pending',
-      details: `Bank: ${bankDetails.bankName} | A/C: ${bankDetails.accountNumber.slice(-4)}`
+      details: displayDetails
     });
     
     return { success: true, message: "Withdrawal request submitted! Processing takes 1-2 hours." };
