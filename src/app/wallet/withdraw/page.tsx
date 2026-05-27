@@ -1,16 +1,28 @@
 
 "use client"
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { WalletHeader } from '@/components/wallet-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useWallet } from '@/lib/wallet-context';
 import { useToast } from '@/hooks/use-toast';
-import { Landmark, ArrowDownCircle, ShieldCheck, HelpCircle, CheckCircle2, Smartphone, CreditCard, ChevronRight } from 'lucide-react';
+import { 
+  Landmark, 
+  ArrowDownCircle, 
+  ShieldCheck, 
+  CheckCircle2, 
+  Smartphone, 
+  ChevronRight,
+  Clock,
+  History,
+  TrendingUp,
+  AlertCircle
+} from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
 
 const MAJOR_BANKS = [
   "State Bank of India (SBI)",
@@ -26,7 +38,7 @@ const MAJOR_BANKS = [
 ];
 
 export default function WithdrawPage() {
-  const { mainBalance, withdrawFunds } = useWallet();
+  const { mainBalance, withdrawFunds, transactions, isLoading } = useWallet();
   const { toast } = useToast();
   
   const [amount, setAmount] = useState('');
@@ -40,6 +52,10 @@ export default function WithdrawPage() {
   const [upiId, setUpiId] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+
+  const withdrawHistory = useMemo(() => {
+    return transactions.filter(tx => tx.type === 'withdraw');
+  }, [transactions]);
 
   const handleWithdraw = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,7 +71,7 @@ export default function WithdrawPage() {
       return;
     }
 
-    if (method === 'upi' && !upiId.includes('@')) {
+    if (method === 'upi' && (!upiId || !upiId.includes('@'))) {
       toast({ title: "Invalid UPI ID", variant: "destructive" });
       return;
     }
@@ -110,7 +126,7 @@ export default function WithdrawPage() {
     <div className="min-h-screen bg-background pb-32">
       <WalletHeader />
       
-      <main className="p-4 max-w-lg mx-auto space-y-6">
+      <main className="p-4 max-w-lg mx-auto space-y-8">
         <div className="flex flex-col items-center text-center py-6">
           <motion.div 
             initial={{ y: -10, opacity: 0 }}
@@ -264,6 +280,72 @@ export default function WithdrawPage() {
           </form>
         </div>
 
+        {/* Withdrawal History List */}
+        <div className="space-y-4">
+          <div className="flex items-center justify-between px-2">
+            <h3 className="text-xs font-black text-white uppercase tracking-[0.3em] flex items-center gap-2">
+              <History className="w-4 h-4 text-primary" /> Withdrawal Records
+            </h3>
+            <Badge variant="outline" className="text-[9px] font-black border-white/10 text-muted-foreground uppercase tracking-widest">
+              Live Updates
+            </Badge>
+          </div>
+
+          <div className="space-y-3">
+            {isLoading ? (
+              [1, 2, 3].map(i => <div key={i} className="h-20 w-full bg-white/5 animate-pulse rounded-2xl" />)
+            ) : withdrawHistory.length > 0 ? (
+              withdrawHistory.map((tx, idx) => (
+                <motion.div
+                  key={tx.id || idx}
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: idx * 0.05 }}
+                  className="frosted-glass border-white/5 p-5 rounded-3xl flex items-center justify-between group hover:border-primary/20 transition-all"
+                >
+                  <div className="flex items-center gap-4">
+                    <div className={cn(
+                      "w-12 h-12 rounded-2xl flex items-center justify-center border border-white/5",
+                      tx.status === 'pending' ? "bg-primary/10 text-primary" : "bg-white/5 text-muted-foreground"
+                    )}>
+                      {tx.status === 'pending' ? <Clock className="w-5 h-5 animate-pulse" /> : <TrendingUp className="w-5 h-5" />}
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="text-sm font-black text-white tracking-tight">₹{Math.abs(tx.amount).toLocaleString()}</span>
+                      <span className="text-[9px] text-muted-foreground font-bold uppercase tracking-widest truncate max-w-[120px]">
+                        {tx.details || 'Processing...'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col items-end gap-1.5">
+                    <Badge 
+                      variant="outline" 
+                      className={cn(
+                        "text-[9px] font-black px-3 py-0.5 border-white/10 uppercase tracking-widest",
+                        tx.status === 'completed' ? "text-green-500 bg-green-500/5 border-green-500/20" : 
+                        tx.status === 'pending' ? "text-primary bg-primary/5 border-primary/20" : 
+                        "text-destructive bg-destructive/5 border-destructive/20"
+                      )}
+                    >
+                      {tx.status}
+                    </Badge>
+                    <span className="text-[8px] text-muted-foreground font-bold">
+                      {tx.timestamp?.toDate ? tx.timestamp.toDate().toLocaleDateString() : 'Recent'}
+                    </span>
+                  </div>
+                </motion.div>
+              ))
+            ) : (
+              <div className="text-center py-12 frosted-glass rounded-[2rem] border-dashed border-white/10">
+                 <AlertCircle className="w-10 h-10 text-white/5 mx-auto mb-3" />
+                 <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">No withdrawal requests found</p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Policy Section */}
         <div className="p-6 bg-secondary/10 rounded-3xl space-y-3 border border-white/5">
           <div className="flex items-center gap-2 text-primary">
             <ShieldCheck size={16} />
