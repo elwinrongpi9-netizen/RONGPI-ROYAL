@@ -41,6 +41,12 @@
       "description": "Luxury casino welcome bonus banner",
       "imageUrl": "https://picsum.photos/seed/bonus/1200/400",
       "imageHint": "casino luxury"
+    },
+    {
+      "id": "phonepe-qr",
+      "description": "PhonePe QR Code for Rongpi Chinese wok",
+      "imageUrl": "https://picsum.photos/seed/phonepeqr/400/600",
+      "imageHint": "payment qr"
     }
   ]
 }

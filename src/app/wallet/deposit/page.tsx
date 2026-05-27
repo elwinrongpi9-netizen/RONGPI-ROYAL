@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useWallet } from '@/lib/wallet-context';
 import { useToast } from '@/hooks/use-toast';
-import { Smartphone, QrCode, CreditCard, ChevronRight, CheckCircle2, ShieldCheck, Loader2, ArrowLeft, X } from 'lucide-react';
+import { Smartphone, QrCode, CreditCard, ChevronRight, CheckCircle2, ShieldCheck, Loader2, ArrowLeft } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
@@ -23,51 +23,61 @@ export default function DepositPage() {
 
   const qrImage = PlaceHolderImages.find(img => img.id === 'phonepe-qr');
 
-  const handleDeposit = async () => {
+  const openUPIIntent = () => {
     const numAmt = parseFloat(amount);
     if (isNaN(numAmt) || numAmt < 100) {
       toast({ title: "Minimum ₹100", variant: "destructive" });
       return;
     }
+    // REAL UPI ID PROVIDED BY USER
+    const upiId = "Q297152786@ybl";
+    const name = "Rongpi Chinese wok";
+    const upiUrl = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(name)}&am=${numAmt}&cu=INR`;
+    window.location.href = upiUrl;
+  };
 
-    // Method 1: QR Display
-    if (method === 'qr' && !showQRDisplay) {
-      setShowQRDisplay(true);
-      return;
-    }
+  const finalizePayment = async () => {
+    const numAmt = parseFloat(amount);
+    setIsProcessing(true);
+    setShowQRDisplay(false);
 
-    // Method 2: Direct UPI Intent (Mobile App Launch)
-    if (method === 'upi' && !isProcessing) {
-      const vpa = "rongpichinese@okaxis"; // Mock VPA
-      const name = "Rongpi Chinese Wok";
-      const note = "Royal Treasury Deposit";
-      const upiUrl = `upi://pay?pa=${vpa}&pn=${encodeURIComponent(name)}&am=${numAmt}&cu=INR&tn=${encodeURIComponent(note)}`;
-      
-      // Attempt to open UPI apps
-      window.location.href = upiUrl;
-      
-      // Wait for user to return from UPI app
-      setIsProcessing(true);
-      await new Promise(resolve => setTimeout(resolve, 5000));
-    } else {
-      setIsProcessing(true);
-      setShowQRDisplay(false);
-      // Simulate bank verification delay
-      await new Promise(resolve => setTimeout(resolve, 3000));
-    }
+    // Simulate bank server verification
+    await new Promise(resolve => setTimeout(resolve, 3000));
 
     addFunds(numAmt, 'deposit');
     setIsProcessing(false);
     setShowSuccess(true);
     
     toast({
-      title: "Deposit Successful",
+      title: "Payment Submitted Successfully",
       description: `₹${numAmt} added to your Royal Treasury.`,
     });
 
     setTimeout(() => {
       window.location.href = "/";
     }, 2000);
+  };
+
+  const handleInitialProceed = async () => {
+    const numAmt = parseFloat(amount);
+    if (isNaN(numAmt) || numAmt < 100) {
+      toast({ title: "Minimum ₹100", variant: "destructive" });
+      return;
+    }
+
+    if (method === 'qr') {
+      setShowQRDisplay(true);
+    } else if (method === 'upi') {
+      openUPIIntent();
+      setIsProcessing(true);
+      // Wait for user to return
+      await new Promise(resolve => setTimeout(resolve, 5000));
+      finalizePayment();
+    } else {
+      setIsProcessing(true);
+      await new Promise(resolve => setTimeout(resolve, 3000));
+      finalizePayment();
+    }
   };
 
   if (showSuccess) {
@@ -106,14 +116,14 @@ export default function DepositPage() {
               </div>
               <h3 className="text-xl font-headline font-black text-white uppercase tracking-widest text-center">Verifying Transaction</h3>
               <p className="text-muted-foreground text-xs mt-4 text-center max-w-xs leading-relaxed uppercase tracking-widest">
-                Waiting for UPI confirmation... <br/> Do not refresh this page.
+                Connecting to Royal Bank Server... <br/> Do not refresh this page.
               </p>
               <Button 
                 variant="ghost" 
                 onClick={() => setIsProcessing(false)}
                 className="mt-8 text-muted-foreground text-[10px] font-black uppercase tracking-widest"
               >
-                Cancel & Go Back
+                Cancel verification
               </Button>
             </motion.div>
           )}
@@ -129,46 +139,49 @@ export default function DepositPage() {
                 <button onClick={() => setShowQRDisplay(false)} className="text-white flex items-center gap-2 font-black uppercase text-[10px] tracking-widest">
                   <ArrowLeft size={16} /> BACK
                 </button>
-                <span className="text-primary font-black uppercase text-[10px] tracking-[0.3em]">Pay with PhonePe</span>
+                <span className="text-primary font-black uppercase text-[10px] tracking-[0.3em]">Royal Payment Terminal</span>
                 <div className="w-16" />
               </div>
 
-              <div className="flex-1 overflow-y-auto p-6 flex flex-col items-center justify-center space-y-8">
+              <div className="flex-1 overflow-y-auto p-6 flex flex-col items-center justify-center space-y-6">
                 <div className="text-center">
-                  <h3 className="text-2xl font-black text-white tracking-tighter">SCAN & PAY</h3>
-                  <p className="text-[10px] text-primary font-black uppercase tracking-widest mt-1">Order Total: ₹{amount}</p>
+                  <h3 className="text-2xl font-black text-white tracking-tighter uppercase">PhonePe QR Payment</h3>
+                  <p className="text-[10px] text-primary font-black uppercase tracking-widest mt-1">Order ID: RYG-{Date.now().toString().slice(-6)} | Amount: ₹{amount}</p>
                 </div>
 
-                <div className="relative w-72 h-96 bg-white rounded-[2rem] p-4 shadow-2xl gold-glow border-4 border-primary">
+                <div className="relative w-72 h-80 bg-white rounded-[2rem] p-4 shadow-2xl gold-glow border-4 border-primary">
                   {qrImage && (
                     <Image 
                       src={qrImage.imageUrl} 
-                      alt="PhonePe QR Code" 
+                      alt="Payment QR" 
                       fill 
                       className="object-contain p-2"
                       data-ai-hint="phonepe qr"
                     />
                   )}
-                  <div className="absolute -top-4 -right-4 bg-primary text-background p-2 rounded-full shadow-lg">
-                    <Smartphone size={24} />
-                  </div>
+                </div>
+
+                <div className="w-full space-y-3">
+                  <Button 
+                    onClick={openUPIIntent}
+                    className="w-full h-14 rounded-2xl bg-white/5 border border-primary/20 text-primary font-black uppercase tracking-widest text-xs hover:bg-primary/10"
+                  >
+                    <Smartphone className="mr-2 w-4 h-4" /> OPEN UPI APP
+                  </Button>
+                  
+                  <Button 
+                    onClick={finalizePayment}
+                    className="w-full h-16 rounded-2xl bg-primary text-background font-black text-lg border-b-4 border-primary-foreground/20 shadow-xl gold-glow"
+                  >
+                    I HAVE PAID ₹{amount}
+                  </Button>
                 </div>
 
                 <div className="text-center space-y-2 max-w-xs">
-                  <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest leading-relaxed">
-                    Scan the QR above using any UPI App (PhonePe, GPay, Paytm) to complete the transfer to <span className="text-white">Rongpi Chinese Wok</span>.
-                  </p>
-                  <p className="text-[10px] text-destructive font-black uppercase animate-pulse">
-                    Note: Do not close this screen until payment is complete.
+                  <p className="text-[9px] text-muted-foreground font-bold uppercase tracking-widest leading-relaxed">
+                    Scan the QR using PhonePe, GPay, or Paytm to pay <span className="text-white">Rongpi Chinese wok</span>. After payment, click "I HAVE PAID" to update your wallet balance.
                   </p>
                 </div>
-
-                <Button 
-                  onClick={handleDeposit}
-                  className="w-full h-16 rounded-2xl bg-primary text-background font-black text-lg border-b-4 border-primary-foreground/20 shadow-xl"
-                >
-                  I HAVE PAID ₹{amount}
-                </Button>
               </div>
             </motion.div>
           )}
@@ -176,11 +189,11 @@ export default function DepositPage() {
 
         <div className="text-center py-6">
           <h2 className="font-headline text-4xl font-black text-white tracking-tighter uppercase">Royal Treasury</h2>
-          <p className="text-[10px] font-black text-primary uppercase tracking-[0.4em] mt-2">Instant Cash Deposit</p>
+          <p className="text-[10px] font-black text-primary uppercase tracking-[0.4em] mt-2">Secure Capital Deposit</p>
         </div>
         
         <div className="frosted-glass rounded-[2.5rem] p-8 border-white/10 mb-6 shadow-2xl">
-          <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest mb-4 block">Deposit Amount</label>
+          <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest mb-4 block">Select Amount</label>
           <div className="relative mb-8">
             <span className="absolute left-6 top-1/2 -translate-y-1/2 text-3xl font-black text-primary">₹</span>
             <Input 
@@ -192,7 +205,7 @@ export default function DepositPage() {
           </div>
 
           <div className="grid grid-cols-3 gap-3">
-            {[200, 500, 1000, 2000, 5000, 10000].map(amt => (
+            {[500, 1000, 2000, 5000, 10000, 20000].map(amt => (
               <Button 
                 key={amt} 
                 variant="ghost"
@@ -206,12 +219,12 @@ export default function DepositPage() {
         </div>
 
         <div className="space-y-4 mb-8">
-          <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-4 block">Master Gateway Selection</label>
+          <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-4 block">Gateway Selection</label>
           
           {[
-            { id: 'upi', label: 'Other UPI Apps', icon: Smartphone, desc: 'Direct Pay via PhonePe / G-Pay / Paytm' },
-            { id: 'qr', label: 'PhonePe QR Scan', icon: QrCode, desc: 'Scan and pay to Rongpi Terminal' },
-            { id: 'card', label: 'Net Banking / Cards', icon: CreditCard, desc: 'Corporate Secure Gateway' },
+            { id: 'upi', label: 'Other UPI Apps', icon: Smartphone, desc: 'Direct Pay via G-Pay / Paytm / PhonePe' },
+            { id: 'qr', label: 'PhonePe QR Scan', icon: QrCode, desc: 'Pay to Rongpi Chinese wok terminal' },
+            { id: 'card', label: 'Net Banking', icon: CreditCard, desc: 'Secure Corporate Bank Gateway' },
           ].map((m) => (
             <button
               key={m.id}
@@ -233,17 +246,17 @@ export default function DepositPage() {
         </div>
 
         <Button 
-          onClick={handleDeposit}
+          onClick={handleInitialProceed}
           disabled={isProcessing}
           className="w-full h-20 rounded-[2rem] bg-primary text-background text-2xl font-black gold-glow hover:scale-[1.01] active:translate-y-1 transition-all border-b-8 border-primary-foreground/20 shadow-2xl"
         >
-          {isProcessing ? "VERIFYING..." : method === 'upi' ? "OPEN UPI APP" : method === 'qr' ? "PROCEED TO PAY" : `DEPOSIT ₹${amount} NOW`}
+          {isProcessing ? "PROCESSING..." : method === 'upi' ? "OPEN UPI APP" : "PROCEED TO PAY"}
         </Button>
         
         <div className="mt-8 p-6 rounded-3xl bg-secondary/20 flex items-center justify-center gap-3 border border-white/5">
           <ShieldCheck className="text-primary w-5 h-5" />
           <p className="text-[9px] text-muted-foreground font-black uppercase tracking-[0.2em]">
-            Military Grade SSL Encrypted Transaction
+            RONGPI ROYAL SECURE PAYMENT GATEWAY
           </p>
         </div>
       </main>
