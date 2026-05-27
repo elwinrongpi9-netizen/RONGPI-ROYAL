@@ -7,18 +7,18 @@ import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Play, TrendingUp, Zap, Target, SwatchBook, Swords, Crown, Flame } from 'lucide-react';
+import { Play, TrendingUp, Zap, Target, SwatchBook, Swords, Crown, Flame, Plane } from 'lucide-react';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 const GAMES = [
   {
     id: 'aviator',
     title: 'AVIATOR',
-    subTitle: 'Fast Payouts',
-    icon: Zap,
+    subTitle: 'Royal Takeoff',
+    icon: Plane,
     color: '#FF4D4D',
     image: PlaceHolderImages.find(img => img.id === 'aviator-hero')?.imageUrl,
-    hint: 'CRASH GAME',
+    hint: 'FLIGHT',
     path: '/games/aviator',
     isNew: true
   },
@@ -125,6 +125,22 @@ export function GameGrid() {
                 )}
               </div>
 
+              {/* Aviator Premium Flight Animation */}
+              {game.id === 'aviator' && (
+                <div className="absolute top-12 left-1/2 -translate-x-1/2 z-30 group-hover:-translate-y-2 transition-transform duration-500">
+                  <motion.div
+                    animate={{ 
+                      x: [0, 8, -8, 0], 
+                      y: [0, -8, 8, 0],
+                      rotate: [-10, 10, -10] 
+                    }}
+                    transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
+                  >
+                    <Plane className="w-14 h-14 text-red-500 fill-red-500 drop-shadow-[0_0_25px_rgba(239,68,68,0.8)]" />
+                  </motion.div>
+                </div>
+              )}
+
               {/* Royal Crown Animation for Wingo */}
               {game.id === 'wingo' && (
                 <div className="absolute top-12 left-1/2 -translate-x-1/2 z-30 group-hover:-translate-y-2 transition-transform duration-500">
@@ -138,14 +154,14 @@ export function GameGrid() {
               )}
               
               <CardContent className="relative z-20 h-full flex flex-col justify-end p-8">
-                <div className={`flex flex-col ${game.id === 'wingo' ? 'items-center text-center' : 'items-start'}`}>
+                <div className={`flex flex-col ${['wingo', 'aviator'].includes(game.id) ? 'items-center text-center' : 'items-start'}`}>
                   
-                  <h3 className={`font-headline font-black transition-all duration-300 tracking-tight leading-tight ${game.id === 'wingo' ? 'text-3xl text-yellow-500 group-hover:scale-110 drop-shadow-[0_0_15px_rgba(234,179,8,0.4)]' : 'text-2xl text-white group-hover:text-primary'}`}>
+                  <h3 className={`font-headline font-black transition-all duration-300 tracking-tight leading-tight ${['wingo', 'aviator'].includes(game.id) ? 'text-3xl text-white group-hover:scale-110' : 'text-2xl text-white group-hover:text-primary'}`}>
                     {game.title}
                   </h3>
                   
                   {game.subTitle && (
-                    <p className="text-[10px] font-black text-white/50 uppercase tracking-[0.25em] mt-2 group-hover:text-white/80 transition-colors">
+                    <p className={`text-[10px] font-black uppercase tracking-[0.25em] mt-2 group-hover:text-white transition-colors ${game.id === 'aviator' ? 'text-red-500/80' : 'text-white/50'}`}>
                       {game.subTitle}
                     </p>
                   )}
