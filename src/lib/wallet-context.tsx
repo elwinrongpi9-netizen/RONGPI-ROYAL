@@ -19,6 +19,7 @@ type WalletContextType = {
   addFunds: (amount: number, type?: 'deposit' | 'win' | 'bonus' | 'cashback', game?: string) => void;
   deductFunds: (amount: number, type?: 'withdraw' | 'bet', game?: string) => boolean;
   vipLevel: number;
+  inviteCode: string;
 };
 
 const WalletContext = createContext<WalletContextType | undefined>(undefined);
@@ -28,6 +29,20 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const [bonusBalance, setBonusBalance] = useState(250);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [vipLevel, setVipLevel] = useState(1);
+  const [inviteCode, setInviteCode] = useState('');
+
+  useEffect(() => {
+    // Generate a unique invite code for the user if not already set
+    const generateCode = () => {
+      const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+      let result = 'VP'; // Prefix for variety
+      for (let i = 0; i < 5; i++) {
+        result += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      return result;
+    };
+    setInviteCode(generateCode());
+  }, []);
 
   const addFunds = (amount: number, type: 'deposit' | 'win' | 'bonus' | 'cashback' = 'deposit', game?: string) => {
     setMainBalance(prev => prev + amount);
@@ -58,7 +73,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <WalletContext.Provider value={{ mainBalance, bonusBalance, transactions, addFunds, deductFunds, vipLevel }}>
+    <WalletContext.Provider value={{ mainBalance, bonusBalance, transactions, addFunds, deductFunds, vipLevel, inviteCode }}>
       {children}
     </WalletContext.Provider>
   );

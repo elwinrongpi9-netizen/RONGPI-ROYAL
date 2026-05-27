@@ -52,9 +52,10 @@
         "uid": { "type": "string" },
         "mainBalance": { "type": "number" },
         "bonusBalance": { "type": "number" },
-        "vipLevel": { "type": "number" }
+        "vipLevel": { "type": "number" },
+        "inviteCode": { "type": "string", "description": "Unique referral code for the user." }
       },
-      "required": ["uid", "mainBalance"]
+      "required": ["uid", "mainBalance", "inviteCode"]
     }
   },
   "auth": {

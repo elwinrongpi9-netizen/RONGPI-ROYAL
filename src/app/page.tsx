@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import { WalletHeader } from '@/components/wallet-header';
 import { GameGrid } from '@/components/game-grid';
 import { Button } from '@/components/ui/button';
+import { useWallet } from '@/lib/wallet-context';
 import {
   Carousel,
   CarouselContent,
@@ -19,20 +20,30 @@ import {
 } from "@/components/ui/dialog";
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { TrendingUp, ShieldCheck, Zap, Gift, User, Trophy, MessageSquare, Send, MessageCircle } from 'lucide-react';
+import { TrendingUp, ShieldCheck, Zap, Gift, User, Trophy, MessageSquare, Send, MessageCircle, Copy } from 'lucide-react';
 import { JackpotTimer } from '@/components/jackpot-timer';
+import { toast } from '@/hooks/use-toast';
 
 export default function Home() {
   const [showInviteDialog, setShowInviteDialog] = useState(false);
+  const { inviteCode } = useWallet();
   const banners = PlaceHolderImages.filter(img => img.id === 'casino-banner-1');
 
   const shareUrl = "https://rongpi-betting.web.app";
-  const shareMessage = `Join me on RONGPI ROYAL casino! Get a ₹500 bonus on your first deposit. Play Aviator, Wingo, and more. Register here: ${shareUrl}`;
+  const shareMessage = `Join me on RONGPI ROYAL casino! Use my exclusive invite code: ${inviteCode} to get a ₹500 bonus on your first deposit. Play Aviator, Wingo, and more. Register here: ${shareUrl}`;
 
   const shareLinks = {
     whatsapp: `https://wa.me/?text=${encodeURIComponent(shareMessage)}`,
     telegram: `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareMessage)}`,
     sms: `sms:?body=${encodeURIComponent(shareMessage)}`
+  };
+
+  const copyToClipboard = () => {
+    navigator.clipboard.writeText(shareMessage);
+    toast({
+      title: "Invitation Copied!",
+      description: "You can now paste it to your friends.",
+    });
   };
 
   return (
@@ -165,6 +176,12 @@ export default function Home() {
               Share your link and earn ₹500 bonus
             </DialogDescription>
           </DialogHeader>
+
+          <div className="bg-black/20 p-4 rounded-2xl border border-white/5 text-center mt-4">
+            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest block mb-1">Your Unique Invite Code</span>
+            <div className="text-2xl font-black text-primary tracking-[0.2em]">{inviteCode}</div>
+          </div>
+
           <div className="grid grid-cols-3 gap-4 py-6">
             <a href={shareLinks.whatsapp} target="_blank" rel="noopener noreferrer" className="flex flex-col items-center gap-2 group">
               <div className="w-14 h-14 rounded-2xl bg-green-500/20 flex items-center justify-center text-green-500 border border-green-500/20 group-hover:scale-110 transition-all">
@@ -187,13 +204,10 @@ export default function Home() {
           </div>
           <Button 
             variant="outline" 
-            className="rounded-xl border-white/10"
-            onClick={() => {
-              navigator.clipboard.writeText(shareMessage);
-              alert("Invitation link copied!");
-            }}
+            className="rounded-xl border-white/10 flex items-center gap-2"
+            onClick={copyToClipboard}
           >
-            Copy Link
+            <Copy size={16} /> Copy Full Invite
           </Button>
         </DialogContent>
       </Dialog>
