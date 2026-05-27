@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
@@ -5,7 +6,7 @@ import { WalletHeader } from '@/components/wallet-header';
 import { useWallet } from '@/lib/wallet-context';
 import { Button } from '@/components/ui/button';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plane, History, Info, Users, Settings2, Minus, Plus, Volume2, VolumeX, Hash, Zap, Timer } from 'lucide-react';
+import { Plane, History, Info, Volume2, VolumeX, Hash, Zap, Timer, Minus, Plus } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { playerGameStrategyTips } from '@/ai/flows/player-game-strategy-tips-flow';
 import { useAudio } from '@/hooks/use-audio';
@@ -14,7 +15,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 type AviatorDuration = 30 | 60 | 180 | 300;
 
 export default function AviatorPage() {
-  const { mainBalance, deductFunds, addFunds } = useWallet();
+  const { deductFunds, addFunds } = useWallet();
   const { toast } = useToast();
   const { play, stop, isMuted, toggleMute } = useAudio();
   
@@ -27,7 +28,7 @@ export default function AviatorPage() {
   const [history, setHistory] = useState<number[]>([]);
   const [tips, setTips] = useState<string[]>([]);
   const [currentDate, setCurrentDate] = useState<Date | null>(null);
-  const [isClient, setIsClient] = useState(false);
+  const [isMounted, setIsMounted] = useState(false);
   
   const requestRef = useRef<number>(0);
   const flightStartRef = useRef<number>(0);
@@ -48,9 +49,8 @@ export default function AviatorPage() {
     }
   };
 
-  // Client-side initialization
   useEffect(() => {
-    setIsClient(true);
+    setIsMounted(true);
     setCurrentDate(new Date());
     playerGameStrategyTips({ gameName: 'Aviator' }).then(res => setTips(res.tips));
     play('bgm', true);
@@ -61,9 +61,8 @@ export default function AviatorPage() {
     };
   }, [play, stop]);
 
-  // Sync with real clock (24H Running Engine)
   useEffect(() => {
-    if (!isClient) return;
+    if (!isMounted) return;
     
     const interval = setInterval(() => {
       const now = new Date();
@@ -75,7 +74,6 @@ export default function AviatorPage() {
       const BETTING_DURATION = 10; // 10 seconds betting countdown
 
       if (elapsedInRound < BETTING_DURATION) {
-        // Countdown / Betting Phase
         setTimeLeft(BETTING_DURATION - elapsedInRound);
         if (gameState !== 'betting') {
           setGameState('betting');
@@ -84,7 +82,6 @@ export default function AviatorPage() {
           crashPointRef.current = generateCrashPoint();
         }
       } else {
-        // Flight phase
         const flightTime = elapsedInRound - BETTING_DURATION;
         setTimeLeft(duration - elapsedInRound);
 
@@ -95,7 +92,7 @@ export default function AviatorPage() {
     }, 1000);
     
     return () => clearInterval(interval);
-  }, [isClient, duration, gameState]);
+  }, [isMounted, duration, gameState]);
 
   const startFlight = () => {
     setGameState('flying');
@@ -108,11 +105,9 @@ export default function AviatorPage() {
     if (gameState !== 'flying') return;
     
     const elapsedSeconds = (time - flightStartRef.current) / 1000;
-    // Multiplier growth curve
     const currentMult = Math.pow(1.15, elapsedSeconds);
 
-    // Capping safety: Ensure plane crashes before next period starts
-    const maxSafeTime = duration - 12; // 2 seconds buffer before betting
+    const maxSafeTime = duration - 5; 
     const maxSafeMult = Math.pow(1.15, maxSafeTime);
     const finalCrashPoint = Math.min(crashPointRef.current, maxSafeMult);
 
@@ -166,7 +161,7 @@ export default function AviatorPage() {
   };
 
   const periodInfo = useMemo(() => {
-    if (!currentDate) return null;
+    if (!currentDate || !isMounted) return null;
     const now = currentDate;
     const year = now.getFullYear();
     const month = String(now.getMonth() + 1).padStart(2, '0');
@@ -180,16 +175,15 @@ export default function AviatorPage() {
       id: `${year}${month}${day}A${durationCode}${paddedIndex}`,
       modeName: duration === 30 ? '30 SEC' : duration === 60 ? '1 MIN' : duration === 180 ? '3 MIN' : '5 MIN'
     };
-  }, [currentDate, duration]);
+  }, [currentDate, duration, isMounted]);
 
-  if (!isClient) return null;
+  if (!isMounted) return null;
 
   return (
     <div className="min-h-screen bg-background pb-20">
       <WalletHeader />
       
       <main className="p-4 max-w-4xl mx-auto space-y-6">
-        {/* Mode Selector */}
         <div className="frosted-glass p-2 rounded-2xl border-white/5 bg-black/20">
           <Tabs value={duration.toString()} onValueChange={(v) => {
             setDuration(parseInt(v) as AviatorDuration);
@@ -214,11 +208,9 @@ export default function AviatorPage() {
           </Tabs>
         </div>
 
-        {/* Game Arena */}
         <div className="relative h-[300px] sm:h-[450px] rounded-[2.5rem] bg-[#0A0A0A] border border-white/5 overflow-hidden flex flex-col items-center justify-center shadow-2xl">
           <div className="absolute inset-0 bg-gradient-to-b from-primary/5 via-transparent to-transparent opacity-50" />
           
-          {/* Status Overlay - Betting Countdown */}
           <AnimatePresence>
             {gameState === 'betting' && (
               <motion.div 
@@ -249,7 +241,7 @@ export default function AviatorPage() {
             </div>
           </div>
 
-          <div className="absolute top-6 right-6 flex gap-2 z-20">
+          <div className="absolute top-6 right-6 flex gap-2 z-20 overflow-hidden max-w-[50%] justify-end">
             <AnimatePresence>
               {history.map((h, i) => (
                 <motion.span 
@@ -266,7 +258,7 @@ export default function AviatorPage() {
 
           <div className="relative z-10 flex flex-col items-center">
             {gameState === 'flying' && (
-              <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px] mb-2 opacity-50">
+              <div className="flex items-center gap-2 text-destructive font-black uppercase tracking-[0.2em] text-[10px] mb-2">
                 <Zap className="w-3 h-3 animate-ping" /> ENGINE POWERED
               </div>
             )}
@@ -306,7 +298,6 @@ export default function AviatorPage() {
           </div>
         </div>
 
-        {/* Controls */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="frosted-glass p-8 rounded-[2rem] border-white/10 space-y-6">
             <div className="flex items-center justify-between">
@@ -364,7 +355,7 @@ export default function AviatorPage() {
                    <span className="font-black text-primary">30%</span>
                 </div>
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
-                   <span>High (50x - 2500x)</span>
+                   <span>High (10x - 2500x)</span>
                    <span className="font-black text-primary">20%</span>
                 </div>
               </div>
@@ -388,11 +379,11 @@ export default function AviatorPage() {
             <div className="mt-8 flex items-center justify-between pt-6 border-t border-white/5">
               <div className="flex items-center gap-3">
                 <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-                <span className="text-[10px] font-bold text-muted-foreground uppercase">1,927 Engines Online</span>
+                <span className="text-[10px] font-bold text-muted-foreground uppercase">2,418 Engines Active</span>
               </div>
               <div className="flex gap-4">
                 <History className="w-4 h-4 text-muted-foreground hover:text-primary cursor-pointer transition-colors" />
-                <Settings2 className="w-4 h-4 text-muted-foreground hover:text-primary cursor-pointer transition-colors" />
+                <Timer className="w-4 h-4 text-muted-foreground" />
               </div>
             </div>
           </div>
