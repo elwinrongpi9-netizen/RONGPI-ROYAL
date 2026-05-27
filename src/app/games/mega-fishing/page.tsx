@@ -6,7 +6,7 @@ import { WalletHeader } from '@/components/wallet-header';
 import { useWallet } from '@/lib/wallet-context';
 import { Button } from '@/components/ui/button';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Target, Info, Volume2, VolumeX, Zap, Coins, Waves } from 'lucide-react';
+import { Target, Info, Volume2, VolumeX, Zap, Coins, Waves, Anchor, Ship } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { playerGameStrategyTips } from '@/ai/flows/player-game-strategy-tips-flow';
 import { useAudio } from '@/hooks/use-audio';
@@ -15,12 +15,13 @@ import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 type Fish = {
   id: number;
-  type: 'small' | 'medium' | 'large' | 'boss';
+  type: 'small' | 'medium' | 'large' | 'boss' | 'rare';
   x: number;
   y: number;
   speed: number;
   direction: number;
   multiplier: number;
+  emoji: string;
 };
 
 export default function MegaFishingPage() {
@@ -32,7 +33,7 @@ export default function MegaFishingPage() {
   const [fishList, setFishList] = useState<Fish[]>([]);
   const [tips, setTips] = useState<string[]>([]);
   const [isMounted, setIsMounted] = useState(false);
-  const [score, setScore] = useState(0);
+  const [sessionWager, setSessionWager] = useState(0);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const heroImage = PlaceHolderImages.find(img => img.id === 'mega-fishing-hero');
@@ -48,28 +49,51 @@ export default function MegaFishingPage() {
     if (!isMounted) return;
 
     const spawnInterval = setInterval(() => {
-      if (fishList.length < 15) {
-        const type = Math.random() > 0.9 ? 'boss' : Math.random() > 0.7 ? 'large' : Math.random() > 0.4 ? 'medium' : 'small';
+      if (fishList.length < 20) {
+        const p = Math.random();
+        let type: Fish['type'] = 'small';
+        let emoji = '🐟';
+        let multiplier = 2;
+
+        if (p > 0.95) {
+          type = 'boss';
+          emoji = '🦈';
+          multiplier = 100;
+        } else if (p > 0.85) {
+          type = 'rare';
+          emoji = '🦑';
+          multiplier = 25;
+        } else if (p > 0.7) {
+          type = 'large';
+          emoji = '🐋';
+          multiplier = 10;
+        } else if (p > 0.4) {
+          type = 'medium';
+          emoji = '🐠';
+          multiplier = 5;
+        }
+
         const newFish: Fish = {
           id: Date.now() + Math.random(),
           type,
-          x: -100,
-          y: Math.random() * 80 + 10,
-          speed: Math.random() * 2 + 1,
+          x: -15,
+          y: Math.random() * 70 + 15,
+          speed: Math.random() * 1.5 + 0.5,
           direction: 1,
-          multiplier: type === 'boss' ? 50 : type === 'large' ? 10 : type === 'medium' ? 5 : 2
+          multiplier,
+          emoji
         };
         setFishList(prev => [...prev, newFish]);
       }
-    }, 2000);
+    }, 1500);
 
     const moveInterval = setInterval(() => {
       setFishList(prev => prev.map(f => ({
         ...f,
         x: f.x + f.speed,
-        y: f.y + Math.sin(f.x / 50) * 2
-      })).filter(f => f.x < 110));
-    }, 50);
+        y: f.y + Math.sin(f.x / 40) * 1.5
+      })).filter(f => f.x < 115));
+    }, 40);
 
     return () => {
       clearInterval(spawnInterval);
@@ -82,23 +106,28 @@ export default function MegaFishingPage() {
     
     if (deductFunds(betAmount, 'bet', 'Mega Fishing')) {
       play('shoot');
-      setScore(s => s + betAmount);
+      setSessionWager(s => s + betAmount);
 
-      // Check for hits
       const rect = containerRef.current?.getBoundingClientRect();
       if (!rect) return;
       
       const clickX = ((e.clientX - rect.left) / rect.width) * 100;
       const clickY = ((e.clientY - rect.top) / rect.height) * 100;
 
+      // Find the fish closest to the click
       const hitFish = fishList.find(f => {
         const dx = Math.abs(f.x - clickX);
         const dy = Math.abs(f.y - clickY);
-        return dx < 10 && dy < 15;
+        const radius = f.type === 'boss' ? 12 : f.type === 'large' ? 8 : 5;
+        return dx < radius && dy < radius;
       });
 
       if (hitFish) {
-        const successChance = (betAmount / (hitFish.multiplier * 2)) * 100;
+        // Probability logic: Higher bets on smaller multipliers win more often
+        // Formula: chance % = (Bet / (Multiplier * BaseFactor)) * 100
+        const baseFactor = hitFish.type === 'boss' ? 5 : 2;
+        const successChance = Math.min(95, (betAmount / (hitFish.multiplier * baseFactor)) * 100);
+        
         if (Math.random() * 100 < successChance) {
           const win = betAmount * hitFish.multiplier;
           addFunds(win, 'win', 'Mega Fishing');
@@ -106,9 +135,12 @@ export default function MegaFishingPage() {
           play('splash');
           setFishList(prev => prev.filter(f => f.id !== hitFish.id));
           toast({ 
-            title: "GREAT CATCH!", 
-            description: `You caught a ${hitFish.type.toUpperCase()} fish for ₹${win.toFixed(2)}!` 
+            title: "ROYAL CATCH!", 
+            description: `Captured ${hitFish.emoji} for ₹${win.toFixed(2)}!` 
           });
+        } else {
+          // Visual feedback for a hit but no catch
+          toast({ title: "HIT!", description: "The fish escaped!", variant: "default" });
         }
       }
     } else {
@@ -119,57 +151,77 @@ export default function MegaFishingPage() {
   if (!isMounted) return null;
 
   return (
-    <div className="min-h-screen bg-background pb-20">
+    <div className="min-h-screen bg-[#000814] pb-20 overflow-x-hidden">
       <WalletHeader />
       
-      <main className="p-4 max-w-5xl mx-auto space-y-6">
+      <main className="p-0 sm:p-4 max-w-full mx-auto space-y-4">
+        {/* Full-Display Game Arena */}
         <div 
           ref={containerRef}
           onClick={shoot}
-          className="relative h-[400px] sm:h-[600px] rounded-[3rem] bg-[#001F3F] border-4 border-primary/20 overflow-hidden cursor-crosshair shadow-2xl"
+          className="relative w-full h-[calc(100vh-280px)] min-h-[500px] bg-[#001D3D] overflow-hidden cursor-crosshair shadow-[0_0_50px_rgba(0,0,0,0.5)] border-b-4 border-primary/20"
         >
-          {/* Animated Water Background */}
-          <div className="absolute inset-0 opacity-30 pointer-events-none">
-             <div className="absolute inset-0 bg-gradient-to-b from-blue-400/20 to-transparent animate-pulse" />
+          {/* Immersive Deep Sea Background */}
+          <div className="absolute inset-0 z-0 pointer-events-none">
+             <div className="absolute inset-0 bg-gradient-to-b from-[#003566]/40 via-transparent to-[#000814] z-10" />
              {heroImage && (
                <Image 
                 src={heroImage.imageUrl} 
-                alt="Underwater" 
+                alt="Ocean Depth" 
                 fill 
-                className="object-cover"
-                data-ai-hint="underwater ocean"
+                className="object-cover opacity-20 scale-110"
+                priority
+                data-ai-hint="deep ocean"
                />
              )}
+             {/* Dynamic Light Rays */}
+             <div className="absolute top-0 left-0 right-0 h-64 bg-gradient-to-b from-blue-400/10 to-transparent animate-pulse" />
           </div>
 
-          <div className="absolute top-6 left-6 z-20 flex items-center gap-4">
-            <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); toggleMute(); }} className="text-white/40 hover:text-primary backdrop-blur-md bg-white/5 rounded-full">
-              {isMuted ? <VolumeX size={20} /> : <Volume2 size={20} />}
-            </Button>
-            <div className="bg-black/40 backdrop-blur-md border border-white/10 px-4 py-2 rounded-full flex items-center gap-2">
-              <Coins className="w-4 h-4 text-primary" />
-              <span className="text-sm font-black text-white">WAGERED: ₹{score}</span>
+          {/* HUD Overlay */}
+          <div className="absolute top-6 left-6 right-6 z-20 flex items-center justify-between pointer-events-none">
+            <div className="flex items-center gap-4 pointer-events-auto">
+              <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); toggleMute(); }} className="text-white/60 hover:text-primary backdrop-blur-xl bg-white/5 rounded-full border border-white/10">
+                {isMuted ? <VolumeX size={20} /> : <Volume2 size={20} />}
+              </Button>
+              <div className="frosted-glass border-primary/20 px-6 py-2 rounded-full flex items-center gap-3 shadow-lg">
+                <Coins className="w-5 h-5 text-primary animate-bounce" />
+                <div className="flex flex-col">
+                  <span className="text-[10px] font-black text-primary/60 uppercase tracking-widest leading-none">Session Wager</span>
+                  <span className="text-sm font-black text-white">₹{sessionWager.toLocaleString()}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="hidden sm:flex items-center gap-4 pointer-events-auto">
+               <div className="frosted-glass border-white/10 px-6 py-2 rounded-full flex items-center gap-3">
+                 <Ship className="w-5 h-5 text-primary" />
+                 <span className="text-[10px] font-black text-white tracking-[0.2em] uppercase">Royal Fleet Online</span>
+               </div>
             </div>
           </div>
 
+          {/* Fish Life */}
           <AnimatePresence>
             {fishList.map(fish => (
               <motion.div
                 key={fish.id}
                 initial={{ opacity: 0, scale: 0 }}
                 animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 1.5 }}
+                exit={{ opacity: 0, scale: 1.8, filter: 'brightness(2)' }}
                 style={{ left: `${fish.x}%`, top: `${fish.y}%` }}
                 className="absolute pointer-events-none z-10"
               >
-                <div className={`relative transition-all duration-300 ${
-                  fish.type === 'boss' ? 'scale-[2.5] drop-shadow-[0_0_15px_rgba(225,185,55,0.8)]' : 
+                <div className={`relative transition-transform duration-500 ${
+                  fish.type === 'boss' ? 'scale-[3.5] drop-shadow-[0_0_20px_rgba(225,185,55,0.6)]' : 
+                  fish.type === 'rare' ? 'scale-[2] drop-shadow-[0_0_15px_rgba(168,85,247,0.5)]' :
                   fish.type === 'large' ? 'scale-150' : 'scale-100'
                 }`}>
-                  <span className="text-4xl">
-                    {fish.type === 'boss' ? '🦈' : fish.type === 'large' ? '🐋' : fish.type === 'medium' ? '🐠' : '🐟'}
-                  </span>
-                  <div className="absolute -top-6 left-1/2 -translate-x-1/2 bg-black/60 px-2 py-0.5 rounded text-[8px] font-black text-primary border border-primary/30">
+                  <span className="text-5xl sm:text-6xl select-none">{fish.emoji}</span>
+                  <div className={cn(
+                    "absolute -top-8 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full text-[10px] font-black border backdrop-blur-md shadow-xl whitespace-nowrap",
+                    fish.type === 'boss' ? 'bg-primary text-background border-primary-foreground' : 'bg-black/60 text-primary border-primary/30'
+                  )}>
                     {fish.multiplier}X
                   </div>
                 </div>
@@ -177,36 +229,43 @@ export default function MegaFishingPage() {
             ))}
           </AnimatePresence>
 
-          {/* Cannon */}
-          <div className="absolute bottom-0 left-1/2 -translate-x-1/2 z-20">
+          {/* Royal Cannon */}
+          <div className="absolute bottom-0 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
              <motion.div 
-               animate={{ rotate: [0, 5, 0, -5, 0] }}
-               transition={{ repeat: Infinity, duration: 2 }}
+               animate={{ 
+                 rotate: [0, 3, 0, -3, 0],
+                 y: [0, -5, 0]
+               }}
+               transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
                className="relative"
              >
-                <div className="w-16 h-24 bg-gradient-to-t from-primary to-primary-foreground rounded-t-full border-x-4 border-primary shadow-[0_0_30px_rgba(225,185,55,0.4)]" />
-                <div className="absolute -bottom-4 -left-4 w-24 h-12 bg-primary rounded-full" />
+                <div className="w-20 h-32 bg-gradient-to-t from-primary via-primary/80 to-primary-foreground rounded-t-full border-x-4 border-primary shadow-[0_0_40px_rgba(225,185,55,0.5)]" />
+                <div className="absolute -bottom-6 -left-8 w-36 h-16 bg-primary rounded-full border-b-8 border-primary-foreground/20" />
+                <Zap className="absolute -top-4 left-1/2 -translate-x-1/2 w-8 h-8 text-primary-foreground animate-pulse" />
              </motion.div>
           </div>
 
-          <div className="absolute inset-0 bg-gradient-to-t from-blue-900/60 via-transparent to-transparent pointer-events-none" />
+          <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black to-transparent pointer-events-none" />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="frosted-glass p-8 rounded-[2.5rem] border-white/10 space-y-6">
-            <div className="flex items-center justify-between">
-               <div className="space-y-1">
-                 <h3 className="text-xs font-black text-muted-foreground uppercase tracking-widest">Cannon Power</h3>
-                 <p className="text-[10px] text-primary font-bold">Higher bet = Better catch rate</p>
+        {/* Controls Section */}
+        <div className="px-4 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="lg:col-span-2 frosted-glass p-6 sm:p-8 rounded-[2.5rem] border-white/10 space-y-6 bg-black/40">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-6">
+               <div className="space-y-1 text-center sm:text-left">
+                 <h3 className="text-xs font-black text-primary uppercase tracking-[0.3em]">CANNON POWER</h3>
+                 <p className="text-[10px] text-muted-foreground font-bold uppercase">Higher wager increases capture success rate</p>
                </div>
-               <div className="flex items-center gap-2 bg-black/20 p-2 rounded-2xl border border-white/5">
-                 {[10, 50, 100, 500].map(amt => (
+               <div className="flex flex-wrap justify-center items-center gap-3">
+                 {[10, 50, 100, 500, 1000].map(amt => (
                    <Button 
                     key={amt} 
                     variant="ghost" 
-                    size="sm"
-                    className={`rounded-xl font-bold h-12 px-4 transition-all ${betAmount === amt ? 'bg-primary text-background' : 'text-muted-foreground hover:bg-white/5'}`}
-                    onClick={(e) => { e.stopPropagation(); setBetAmount(amt); }}
+                    className={cn(
+                      "rounded-2xl font-black h-14 px-6 transition-all border-2",
+                      betAmount === amt ? 'bg-primary text-background border-primary gold-glow scale-105' : 'border-white/5 text-muted-foreground hover:border-primary/50'
+                    )}
+                    onClick={(e) => { e.stopPropagation(); setBetAmount(amt); play('bet'); }}
                    >
                      ₹{amt}
                    </Button>
@@ -215,42 +274,39 @@ export default function MegaFishingPage() {
             </div>
 
             <Button 
-              className="w-full h-20 rounded-2xl bg-primary text-background text-2xl font-black gold-glow border-b-8 border-primary-foreground/20 hover:translate-y-1 transition-all uppercase tracking-widest"
+              className="w-full h-20 rounded-3xl bg-primary text-background text-2xl font-black gold-glow border-b-8 border-primary-foreground/20 hover:translate-y-1 transition-all uppercase tracking-[0.2em]"
             >
-              TAP SCREEN TO SHOOT
+              TAP THE DEEP TO FIRE
             </Button>
           </div>
 
-          <div className="frosted-glass p-8 rounded-[2.5rem] border-white/10 flex flex-col justify-between">
+          <div className="frosted-glass p-8 rounded-[2.5rem] border-white/10 flex flex-col justify-between bg-black/40">
             <div>
-              <h3 className="text-xs font-black text-primary mb-4 flex items-center gap-2 uppercase tracking-widest">
-                <Waves className="w-4 h-4" /> FISHING INTEL
+              <h3 className="text-xs font-black text-primary mb-6 flex items-center gap-2 uppercase tracking-[0.3em]">
+                <Waves className="w-5 h-5" /> STRATEGY INTEL
               </h3>
-              <div className="grid grid-cols-1 gap-3">
-                {tips.map((tip, i) => (
+              <div className="space-y-3">
+                {tips.slice(0, 3).map((tip, i) => (
                   <motion.div 
-                    initial={{ opacity: 0, x: -10 }}
+                    initial={{ opacity: 0, x: 20 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: i * 0.1 }}
                     key={i} 
-                    className="flex gap-4 p-3 rounded-2xl bg-white/5 border border-white/5 text-xs text-muted-foreground"
+                    className="flex gap-4 p-4 rounded-2xl bg-white/5 border border-white/5 text-[11px] font-medium text-muted-foreground leading-relaxed"
                   >
-                    <div className="w-1.5 h-1.5 bg-primary rounded-full mt-1.5 shrink-0" />
+                    <div className="w-1.5 h-1.5 bg-primary rounded-full mt-1.5 shrink-0 shadow-[0_0_5px_rgba(225,185,55,0.8)]" />
                     <p>{tip}</p>
                   </motion.div>
                 ))}
               </div>
             </div>
             
-            <div className="mt-6 pt-6 border-t border-white/5 flex items-center justify-between">
+            <div className="mt-8 pt-6 border-t border-white/10 flex items-center justify-between">
                <div className="flex items-center gap-2">
-                 <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-                 <span className="text-[10px] font-bold text-muted-foreground uppercase">Royal Fleet Active</span>
+                 <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse shadow-[0_0_5px_rgba(34,197,94,0.8)]" />
+                 <span className="text-[10px] font-black text-white/40 uppercase tracking-widest">Global Fleet Sync</span>
                </div>
-               <div className="flex items-center gap-2">
-                 <Target className="w-4 h-4 text-primary" />
-                 <span className="text-[10px] font-black text-white">ACCURACY: 98%</span>
-               </div>
+               <Anchor className="w-5 h-5 text-primary/30" />
             </div>
           </div>
         </div>
