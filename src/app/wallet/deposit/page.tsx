@@ -23,12 +23,22 @@ export default function DepositPage() {
 
   const qrImage = PlaceHolderImages.find(img => img.id === 'phonepe-qr');
 
+  const validateAmount = (num: number) => {
+    if (isNaN(num) || num < 1) {
+      toast({ title: "Minimum ₹1", variant: "destructive" });
+      return false;
+    }
+    if (num > 10000) {
+      toast({ title: "Maximum ₹10,000", variant: "destructive" });
+      return false;
+    }
+    return true;
+  };
+
   const openUPIIntent = () => {
     const numAmt = parseFloat(amount);
-    if (isNaN(numAmt) || numAmt < 100) {
-      toast({ title: "Minimum ₹100", variant: "destructive" });
-      return;
-    }
+    if (!validateAmount(numAmt)) return;
+
     // REAL UPI ID PROVIDED BY USER
     const upiId = "Q297152786@ybl";
     const name = "Rongpi Chinese wok";
@@ -60,17 +70,14 @@ export default function DepositPage() {
 
   const handleInitialProceed = async () => {
     const numAmt = parseFloat(amount);
-    if (isNaN(numAmt) || numAmt < 100) {
-      toast({ title: "Minimum ₹100", variant: "destructive" });
-      return;
-    }
+    if (!validateAmount(numAmt)) return;
 
     if (method === 'qr') {
       setShowQRDisplay(true);
     } else if (method === 'upi') {
       openUPIIntent();
       setIsProcessing(true);
-      // Wait for user to return
+      // Wait for user to return from UPI app
       await new Promise(resolve => setTimeout(resolve, 5000));
       finalizePayment();
     } else {
@@ -156,7 +163,6 @@ export default function DepositPage() {
                       alt="Payment QR" 
                       fill 
                       className="object-contain p-2"
-                      data-ai-hint="phonepe qr"
                     />
                   )}
                 </div>
@@ -193,7 +199,10 @@ export default function DepositPage() {
         </div>
         
         <div className="frosted-glass rounded-[2.5rem] p-8 border-white/10 mb-6 shadow-2xl">
-          <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest mb-4 block">Select Amount</label>
+          <div className="flex justify-between items-center mb-4">
+            <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Select Amount</label>
+            <span className="text-[9px] font-bold text-primary/60 uppercase">LIMIT: ₹1 - ₹10,000</span>
+          </div>
           <div className="relative mb-8">
             <span className="absolute left-6 top-1/2 -translate-y-1/2 text-3xl font-black text-primary">₹</span>
             <Input 
@@ -205,7 +214,7 @@ export default function DepositPage() {
           </div>
 
           <div className="grid grid-cols-3 gap-3">
-            {[500, 1000, 2000, 5000, 10000, 20000].map(amt => (
+            {[10, 100, 500, 1000, 5000, 10000].map(amt => (
               <Button 
                 key={amt} 
                 variant="ghost"
