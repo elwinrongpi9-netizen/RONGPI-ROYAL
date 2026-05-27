@@ -70,6 +70,21 @@
         }
       },
       "required": ["uid", "numericId", "mainBalance", "inviteCode"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "A financial record of a deposit, withdrawal, or wager.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "type": { "type": "string", "enum": ["deposit", "withdraw", "bet", "win", "referral"] },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "completed", "failed"] },
+        "game": { "type": "string" },
+        "details": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "amount", "status", "timestamp"]
     }
   },
   "auth": {
@@ -86,6 +101,10 @@
     "/users/{userId}": {
       "schema": "UserProfile",
       "description": "User specific data and balance."
+    },
+    "/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "Collection of all financial transactions."
     }
   }
 }

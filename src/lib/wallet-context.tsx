@@ -2,15 +2,29 @@
 "use client"
 
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
-import { useFirestore, useDoc } from '@/firebase';
-import { doc, setDoc, updateDoc, arrayUnion, query, collection, where, getDocs, increment } from 'firebase/firestore';
+import { useFirestore, useDoc, useCollection } from '@/firebase';
+import { 
+  doc, 
+  setDoc, 
+  updateDoc, 
+  arrayUnion, 
+  query, 
+  collection, 
+  where, 
+  getDocs, 
+  increment, 
+  serverTimestamp, 
+  addDoc,
+  orderBy,
+  limit
+} from 'firebase/firestore';
 
 export type Transaction = {
   id: string;
   type: 'deposit' | 'withdraw' | 'bet' | 'win' | 'bonus' | 'cashback' | 'referral';
   amount: number;
   game?: string;
-  timestamp: Date;
+  timestamp: any;
   status: 'pending' | 'completed' | 'failed';
   details?: string;
 };
@@ -46,7 +60,17 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const userRef = useMemo(() => doc(db, 'users', MOCK_UID), [db]);
   const { data: profile, loading: profileLoading } = useDoc(userRef);
   
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  // Real Firestore Transactions
+  const txQuery = useMemo(() => {
+    return query(
+      collection(db, 'transactions'),
+      where('userId', '==', MOCK_UID),
+      orderBy('timestamp', 'desc'),
+      limit(50)
+    );
+  }, [db]);
+
+  const { data: firestoreTransactions } = useCollection(txQuery);
 
   useEffect(() => {
     if (!profileLoading && !profile) {
@@ -68,38 +92,42 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     }
   }, [profile, profileLoading, userRef]);
 
-  const addFunds = (amount: number, type: Transaction['type'] = 'deposit', game?: string) => {
+  const addFunds = async (amount: number, type: Transaction['type'] = 'deposit', game?: string) => {
+    // Update Balance
     updateDoc(userRef, {
       mainBalance: increment(amount)
     });
 
-    const newTx: Transaction = {
-      id: Math.random().toString(36).substr(2, 9),
+    // Log Transaction
+    addDoc(collection(db, 'transactions'), {
+      userId: MOCK_UID,
       type,
       amount,
-      game,
-      timestamp: new Date(),
+      game: game || null,
+      timestamp: serverTimestamp(),
       status: 'completed',
-    };
-    setTransactions(prev => [newTx, ...prev]);
+      details: type === 'deposit' ? 'UPI / NetBanking' : null
+    });
   };
 
   const deductFunds = (amount: number, type: Transaction['type'] = 'bet', game?: string) => {
     if ((profile?.mainBalance || 0) < amount) return false;
     
+    // Update Balance
     updateDoc(userRef, {
       mainBalance: increment(-amount)
     });
 
-    const newTx: Transaction = {
-      id: Math.random().toString(36).substr(2, 9),
+    // Log Transaction
+    addDoc(collection(db, 'transactions'), {
+      userId: MOCK_UID,
       type,
       amount: -amount,
-      game,
-      timestamp: new Date(),
-      status: 'completed',
-    };
-    setTransactions(prev => [newTx, ...prev]);
+      game: game || null,
+      timestamp: serverTimestamp(),
+      status: 'completed'
+    });
+    
     return true;
   };
 
@@ -113,16 +141,16 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       mainBalance: increment(-amount)
     });
 
-    const newTx: Transaction = {
-      id: `WD-${Math.random().toString(36).substr(2, 6).toUpperCase()}`,
+    // Log Pending Withdrawal
+    await addDoc(collection(db, 'transactions'), {
+      userId: MOCK_UID,
       type: 'withdraw',
       amount: -amount,
-      timestamp: new Date(),
+      timestamp: serverTimestamp(),
       status: 'pending',
       details: `Bank: ${bankDetails.bankName} | A/C: ${bankDetails.accountNumber.slice(-4)}`
-    };
+    });
     
-    setTransactions(prev => [newTx, ...prev]);
     return { success: true, message: "Withdrawal request submitted! Processing takes 1-2 hours." };
   };
 
@@ -141,6 +169,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     const uplineDoc = querySnapshot.docs[0];
     const uplineRef = doc(db, 'users', uplineDoc.id);
 
+    // Reward Upline
     updateDoc(uplineRef, {
       mainBalance: increment(500),
       referralHistory: arrayUnion({
@@ -149,6 +178,16 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         bonus: 500,
         timestamp: new Date()
       })
+    });
+
+    // Log Upline's Transaction
+    addDoc(collection(db, 'transactions'), {
+      userId: uplineDoc.id,
+      type: 'referral',
+      amount: 500,
+      timestamp: serverTimestamp(),
+      status: 'completed',
+      details: `Bonus for inviting User_${MOCK_UID.slice(-4)}`
     });
 
     updateDoc(userRef, {
@@ -161,7 +200,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const value = {
     mainBalance: profile?.mainBalance || 0,
     bonusBalance: profile?.bonusBalance || 0,
-    transactions,
+    transactions: firestoreTransactions || [],
     addFunds,
     deductFunds,
     withdrawFunds,
