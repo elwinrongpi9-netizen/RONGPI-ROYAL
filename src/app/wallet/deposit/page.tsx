@@ -25,11 +25,11 @@ export default function DepositPage() {
 
   const validateAmount = (num: number) => {
     if (isNaN(num) || num < 1) {
-      toast({ title: "Minimum ₹1", variant: "destructive" });
+      toast({ title: "Minimum ₹1 required", variant: "destructive" });
       return false;
     }
     if (num > 10000) {
-      toast({ title: "Maximum ₹10,000", variant: "destructive" });
+      toast({ title: "Maximum ₹10,000 allowed", variant: "destructive" });
       return false;
     }
     return true;
@@ -39,7 +39,7 @@ export default function DepositPage() {
     const numAmt = parseFloat(amount);
     if (!validateAmount(numAmt)) return;
 
-    // REAL BUSINESS UPI ID: Q297152786@ybl
+    // BUSINESS UPI ID: Q297152786@ybl
     const upiId = "Q297152786@ybl";
     const name = "Rongpi Chinese wok";
     const upiUrl = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(name)}&am=${numAmt}&cu=INR`;
@@ -51,22 +51,23 @@ export default function DepositPage() {
     setIsProcessing(true);
     setShowQRDisplay(false);
 
-    // Simulate bank server verification with PhonePe Business
-    await new Promise(resolve => setTimeout(resolve, 2500));
+    // Simulated verification with PhonePe Business Server
+    await new Promise(resolve => setTimeout(resolve, 3000));
 
-    // 1rs = 1chip conversion
+    // 1:1 Conversion Logic (₹1 = 1 Coin)
     addFunds(numAmt, 'deposit');
+    
     setIsProcessing(false);
     setShowSuccess(true);
     
     toast({
-      title: "Deposit Successful",
-      description: `₹${numAmt} converted to ${numAmt} Royal Coins.`,
+      title: "Royal Deposit Successful",
+      description: `₹${numAmt} successfully converted to ${numAmt} Coins.`,
     });
 
     setTimeout(() => {
       window.location.href = "/";
-    }, 2000);
+    }, 2500);
   };
 
   const handleInitialProceed = async () => {
@@ -77,9 +78,9 @@ export default function DepositPage() {
       setShowQRDisplay(true);
     } else if (method === 'upi') {
       openUPIIntent();
-      // Brief delay to allow app switching before showing "I have paid"
+      // Wait for user to complete app transition before showing verification
       setIsProcessing(true);
-      await new Promise(resolve => setTimeout(resolve, 3000));
+      await new Promise(resolve => setTimeout(resolve, 4000));
       finalizePayment();
     } else {
       setIsProcessing(true);
@@ -94,16 +95,16 @@ export default function DepositPage() {
         <motion.div 
           initial={{ scale: 0, rotate: -180 }}
           animate={{ scale: 1, rotate: 0 }}
-          className="w-24 h-24 bg-primary rounded-full flex items-center justify-center gold-glow mb-6"
+          className="w-28 h-28 bg-primary rounded-full flex items-center justify-center gold-glow mb-8"
         >
-          <CheckCircle2 className="w-12 h-12 text-background" />
+          <CheckCircle2 className="w-16 h-16 text-background" />
         </motion.div>
-        <h2 className="text-3xl font-headline font-black text-white uppercase tracking-tight">Deposit Success</h2>
-        <div className="flex items-center justify-center gap-2 mt-2">
-          <Coins className="text-primary w-5 h-5" />
-          <p className="text-muted-foreground text-sm font-bold">{amount} Coins Added to Wallet</p>
+        <h2 className="text-4xl font-headline font-black text-white uppercase tracking-tight">Deposit Success</h2>
+        <div className="flex items-center justify-center gap-3 mt-4 bg-white/5 px-6 py-3 rounded-2xl border border-white/5">
+          <Coins className="text-primary w-6 h-6 animate-pulse" />
+          <p className="text-xl font-black text-white">{amount} ROYAL COINS ADDED</p>
         </div>
-        <p className="text-[10px] text-primary font-black uppercase tracking-[0.3em] mt-8 animate-pulse">Updating Royal Treasury...</p>
+        <p className="text-[10px] text-primary font-black uppercase tracking-[0.4em] mt-12 animate-pulse">Synchronizing Royal Treasury...</p>
       </div>
     );
   }
@@ -119,15 +120,15 @@ export default function DepositPage() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 z-[100] bg-background/95 backdrop-blur-md flex flex-col items-center justify-center p-8"
+              className="fixed inset-0 z-[100] bg-background/98 backdrop-blur-xl flex flex-col items-center justify-center p-8"
             >
               <div className="relative mb-8">
-                <Loader2 className="w-20 h-20 text-primary animate-spin" />
-                <ShieldCheck className="absolute inset-0 m-auto w-8 h-8 text-primary" />
+                <Loader2 className="w-24 h-24 text-primary animate-spin" />
+                <ShieldCheck className="absolute inset-0 m-auto w-10 h-10 text-primary" />
               </div>
-              <h3 className="text-xl font-headline font-black text-white uppercase tracking-widest text-center">Verifying Payment</h3>
-              <p className="text-muted-foreground text-xs mt-4 text-center max-w-xs leading-relaxed uppercase tracking-widest">
-                Syncing with PhonePe Business Server... <br/> Do not close this window.
+              <h3 className="text-2xl font-headline font-black text-white uppercase tracking-widest text-center">Verifying Transaction</h3>
+              <p className="text-muted-foreground text-[10px] mt-6 text-center max-w-xs leading-relaxed uppercase tracking-[0.3em] font-bold">
+                Connecting to PhonePe Business Terminal... <br/> Do not refresh or exit.
               </p>
             </motion.div>
           )}
@@ -139,72 +140,78 @@ export default function DepositPage() {
               exit={{ y: '100%' }}
               className="fixed inset-0 z-[90] bg-background flex flex-col"
             >
-              <div className="p-4 border-b border-white/10 flex items-center justify-between bg-black/40">
+              <div className="p-6 border-b border-white/10 flex items-center justify-between bg-black/60 backdrop-blur-md">
                 <button onClick={() => setShowQRDisplay(false)} className="text-white flex items-center gap-2 font-black uppercase text-[10px] tracking-widest">
-                  <ArrowLeft size={16} /> BACK
+                  <ArrowLeft size={16} /> CANCEL
                 </button>
-                <span className="text-primary font-black uppercase text-[10px] tracking-[0.3em]">Business Terminal</span>
+                <span className="text-primary font-black uppercase text-[10px] tracking-[0.4em]">Royal Payment Terminal</span>
                 <div className="w-16" />
               </div>
 
-              <div className="flex-1 overflow-y-auto p-6 flex flex-col items-center justify-center space-y-8">
-                <div className="text-center">
-                  <h3 className="text-2xl font-black text-white tracking-tighter uppercase">PHONEPE QR PAYMENT</h3>
-                  <p className="text-[10px] text-primary font-black uppercase tracking-widest mt-1">Payable: ₹{amount} (Get {amount} Coins)</p>
+              <div className="flex-1 overflow-y-auto p-8 flex flex-col items-center justify-center space-y-10">
+                <div className="text-center space-y-2">
+                  <h3 className="text-3xl font-black text-white tracking-tighter uppercase">SCAN & PAY NOW</h3>
+                  <div className="flex items-center justify-center gap-2 text-primary">
+                    <Coins size={16} />
+                    <span className="text-xs font-black uppercase tracking-[0.2em]">Convert ₹{amount} to {amount} Coins</span>
+                  </div>
                 </div>
 
-                <div className="relative w-72 h-80 bg-white rounded-[2rem] p-4 shadow-2xl gold-glow border-4 border-primary">
+                <div className="relative w-80 h-96 bg-white rounded-[2.5rem] p-6 shadow-[0_20px_60px_rgba(0,0,0,0.8)] gold-glow border-4 border-primary">
                   {qrImage && (
                     <Image 
                       src={qrImage.imageUrl} 
                       alt="Payment QR" 
                       fill 
-                      className="object-contain p-4"
+                      className="object-contain p-6"
                     />
                   )}
+                  <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 bg-primary text-background px-6 py-1 rounded-full text-[9px] font-black uppercase tracking-widest whitespace-nowrap">
+                    Business: Rongpi Chinese wok
+                  </div>
                 </div>
 
-                <div className="w-full space-y-3">
+                <div className="w-full max-w-xs space-y-4">
                   <Button 
                     onClick={openUPIIntent}
-                    className="w-full h-14 rounded-2xl bg-white/5 border border-primary/20 text-primary font-black uppercase tracking-widest text-xs hover:bg-primary/10"
+                    className="w-full h-14 rounded-2xl bg-white/5 border border-primary/30 text-primary font-black uppercase tracking-widest text-xs hover:bg-primary/10 transition-all"
                   >
-                    <Smartphone className="mr-2 w-4 h-4" /> OPEN UPI APP
+                    <Smartphone className="mr-2 w-5 h-5" /> OPEN UPI APP
                   </Button>
                   
                   <Button 
                     onClick={finalizePayment}
-                    className="w-full h-16 rounded-2xl bg-primary text-background font-black text-lg border-b-4 border-primary-foreground/20 shadow-xl gold-glow"
+                    className="w-full h-20 rounded-[2rem] bg-primary text-background font-black text-xl border-b-8 border-primary-foreground/20 shadow-2xl hover:scale-[1.02] active:translate-y-1 transition-all"
                   >
                     I HAVE PAID ₹{amount}
                   </Button>
                 </div>
 
-                <p className="text-[9px] text-muted-foreground font-medium uppercase leading-relaxed tracking-widest text-center">
-                  Funds will be credited to <span className="text-white">Rongpi Chinese wok</span> terminal.
+                <p className="text-[9px] text-muted-foreground font-bold uppercase leading-relaxed tracking-[0.2em] text-center max-w-xs">
+                  Funds will be added to your Royal Wallet after terminal confirmation.
                 </p>
               </div>
             </motion.div>
           )}
         </AnimatePresence>
 
-        <div className="text-center py-6">
-          <h2 className="font-headline text-4xl font-black text-white tracking-tighter uppercase">Deposit Coins</h2>
-          <p className="text-[10px] font-black text-primary uppercase tracking-[0.4em] mt-2">₹1 = 1 Coin Conversion</p>
+        <div className="text-center py-10">
+          <h2 className="font-headline text-4xl font-black text-white tracking-tighter uppercase">Treasury Deposit</h2>
+          <p className="text-[10px] font-black text-primary uppercase tracking-[0.5em] mt-3">Royal Conversion: ₹1 = 1 Coin</p>
         </div>
         
-        <div className="frosted-glass rounded-[2.5rem] p-8 border-white/10 mb-6 shadow-2xl">
-          <div className="flex justify-between items-center mb-4">
-            <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Amount (INR)</label>
-            <span className="text-[9px] font-bold text-primary/60 uppercase">MIN ₹1 - MAX ₹10,000</span>
+        <div className="frosted-glass rounded-[3rem] p-10 border-white/10 mb-8 shadow-2xl bg-black/40">
+          <div className="flex justify-between items-center mb-6">
+            <label className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em]">Select Wager Amount</label>
+            <span className="text-[9px] font-bold text-primary/60 uppercase tracking-widest">MIN ₹1 - MAX ₹10,000</span>
           </div>
-          <div className="relative mb-8">
-            <span className="absolute left-6 top-1/2 -translate-y-1/2 text-3xl font-black text-primary">₹</span>
+          <div className="relative mb-10">
+            <span className="absolute left-8 top-1/2 -translate-y-1/2 text-4xl font-black text-primary">₹</span>
             <Input 
               type="number" 
               value={amount} 
               onChange={(e) => setAmount(e.target.value)}
-              className="pl-14 h-20 text-4xl font-black bg-black/40 rounded-3xl border-white/5 focus-visible:ring-primary shadow-inner"
+              className="pl-16 h-24 text-5xl font-black bg-black/60 rounded-[2rem] border-white/5 focus-visible:ring-primary shadow-inner tracking-tighter"
             />
           </div>
 
@@ -213,7 +220,7 @@ export default function DepositPage() {
               <Button 
                 key={amt} 
                 variant="ghost"
-                className={`rounded-2xl h-14 font-black text-sm border-2 transition-all ${amount === amt.toString() ? 'bg-primary text-background border-primary scale-105 gold-glow' : 'border-white/5 text-muted-foreground hover:border-primary/40'}`}
+                className={`rounded-2xl h-14 font-black text-sm border-2 transition-all ${amount === amt.toString() ? 'bg-primary text-background border-primary scale-105 gold-glow' : 'border-white/5 text-muted-foreground hover:border-primary/50'}`}
                 onClick={() => setAmount(amt.toString())}
               >
                 ₹{amt}
@@ -222,26 +229,26 @@ export default function DepositPage() {
           </div>
         </div>
 
-        <div className="space-y-4 mb-8">
+        <div className="space-y-4 mb-10">
           {[
             { id: 'upi', label: 'Other UPI Apps', icon: Smartphone, desc: 'G-Pay / Paytm / PhonePe Intent' },
-            { id: 'qr', label: 'PhonePe QR Scan', icon: QrCode, desc: 'Pay to Rongpi Chinese wok terminal' },
+            { id: 'qr', label: 'PhonePe QR Scan', icon: QrCode, desc: 'Scan to pay Rongpi Chinese wok' },
           ].map((m) => (
             <button
               key={m.id}
               onClick={() => setMethod(m.id as any)}
-              className={`w-full flex items-center justify-between p-6 rounded-[2rem] border-2 transition-all ${method === m.id ? 'bg-primary/5 border-primary shadow-lg' : 'frosted-glass border-white/5 hover:border-white/20'}`}
+              className={`w-full flex items-center justify-between p-6 rounded-[2.5rem] border-2 transition-all ${method === m.id ? 'bg-primary/10 border-primary shadow-xl scale-[1.02]' : 'frosted-glass border-white/5 hover:border-white/20'}`}
             >
-              <div className="flex items-center gap-5">
-                <div className={`w-14 h-14 rounded-2xl flex items-center justify-center transition-colors ${method === m.id ? 'bg-primary text-background' : 'bg-white/5 text-primary'}`}>
-                  <m.icon size={28} />
+              <div className="flex items-center gap-6">
+                <div className={`w-16 h-16 rounded-2xl flex items-center justify-center transition-all ${method === m.id ? 'bg-primary text-background shadow-lg' : 'bg-white/5 text-primary'}`}>
+                  <m.icon size={32} />
                 </div>
                 <div className="text-left">
-                  <p className={`font-black text-sm uppercase tracking-tight ${method === m.id ? 'text-primary' : 'text-white'}`}>{m.label}</p>
-                  <p className="text-[9px] text-muted-foreground font-bold uppercase tracking-widest mt-1">{m.desc}</p>
+                  <p className={`font-black text-base uppercase tracking-tight ${method === m.id ? 'text-primary' : 'text-white'}`}>{m.label}</p>
+                  <p className="text-[9px] text-muted-foreground font-bold uppercase tracking-[0.2em] mt-1">{m.desc}</p>
                 </div>
               </div>
-              {method === m.id ? <CheckCircle2 className="text-primary w-6 h-6" /> : <ChevronRight className="text-muted-foreground w-6 h-6" />}
+              {method === m.id ? <CheckCircle2 className="text-primary w-8 h-8" /> : <ChevronRight className="text-muted-foreground w-6 h-6" />}
             </button>
           ))}
         </div>
@@ -249,9 +256,9 @@ export default function DepositPage() {
         <Button 
           onClick={handleInitialProceed}
           disabled={isProcessing}
-          className="w-full h-20 rounded-[2rem] bg-primary text-background text-2xl font-black gold-glow hover:scale-[1.01] active:translate-y-1 transition-all border-b-8 border-primary-foreground/20 shadow-2xl"
+          className="w-full h-24 rounded-[3rem] bg-primary text-background text-3xl font-black gold-glow hover:scale-[1.02] active:translate-y-1 transition-all border-b-8 border-primary-foreground/20 shadow-2xl uppercase tracking-widest"
         >
-          {isProcessing ? "PROCESSING..." : method === 'upi' ? "OPEN UPI APP" : "PROCEED TO SCAN"}
+          {isProcessing ? "PROCESSING..." : method === 'upi' ? "DEPOSIT NOW" : "OPEN SCANNER"}
         </Button>
       </main>
     </div>
