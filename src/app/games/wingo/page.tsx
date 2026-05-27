@@ -106,8 +106,9 @@ export default function WingoPage() {
         if (winningColors.includes(selectedBet)) {
           isWin = true;
           // Payout adjustment for split numbers (0 and 5)
+          // Requirement: 10 bet becomes 15.9 (1.59x multiplier)
           if (winningNumber === 0 || winningNumber === 5) {
-             winMultiplier = selectedBet === 'violet' ? 4.5 : 1.5;
+             winMultiplier = selectedBet === 'violet' ? 4.5 : 1.59;
           } else {
              winMultiplier = 2;
           }
