@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -49,7 +50,9 @@ export default function MegaFishingPage() {
     if (!isMounted) return;
 
     const spawnInterval = setInterval(() => {
-      if (fishList.length < 20) {
+      setFishList(prev => {
+        if (prev.length >= 20) return prev;
+        
         const p = Math.random();
         let type: Fish['type'] = 'small';
         let emoji = '🐟';
@@ -83,8 +86,8 @@ export default function MegaFishingPage() {
           multiplier,
           emoji
         };
-        setFishList(prev => [...prev, newFish]);
-      }
+        return [...prev, newFish];
+      });
     }, 1500);
 
     const moveInterval = setInterval(() => {
@@ -99,7 +102,7 @@ export default function MegaFishingPage() {
       clearInterval(spawnInterval);
       clearInterval(moveInterval);
     };
-  }, [isMounted, fishList]);
+  }, [isMounted]);
 
   const shoot = (e: React.MouseEvent) => {
     if (!isMounted) return;
@@ -123,7 +126,7 @@ export default function MegaFishingPage() {
       });
 
       if (hitFish) {
-        // Probability logic: Higher bets on smaller multipliers win more often
+        // Probability logic
         const baseFactor = hitFish.type === 'boss' ? 5 : 2;
         const successChance = Math.min(95, (betAmount / (hitFish.multiplier * baseFactor)) * 100);
         
@@ -137,8 +140,6 @@ export default function MegaFishingPage() {
             title: "ROYAL CATCH!", 
             description: `Captured ${hitFish.emoji} for ₹${win.toFixed(2)}!` 
           });
-        } else {
-          toast({ title: "HIT!", description: "The fish escaped!", variant: "default" });
         }
       }
     } else {
@@ -146,20 +147,18 @@ export default function MegaFishingPage() {
     }
   };
 
-  if (!isMounted) return null;
+  if (!isClientMounted()) return null;
 
   return (
     <div className="min-h-screen bg-[#000814] pb-20 overflow-x-hidden">
       <WalletHeader />
       
       <main className="p-0 sm:p-4 max-w-full mx-auto space-y-4">
-        {/* Full-Display Game Arena */}
         <div 
           ref={containerRef}
           onClick={shoot}
           className="relative w-full h-[calc(100vh-280px)] min-h-[500px] bg-[#001D3D] overflow-hidden cursor-crosshair shadow-[0_0_50px_rgba(0,0,0,0.5)] border-b-4 border-primary/20"
         >
-          {/* Immersive Deep Sea Background */}
           <div className="absolute inset-0 z-0 pointer-events-none">
              <div className="absolute inset-0 bg-gradient-to-b from-[#003566]/40 via-transparent to-[#000814] z-10" />
              {heroImage && (
@@ -169,14 +168,11 @@ export default function MegaFishingPage() {
                 fill 
                 className="object-cover opacity-20 scale-110"
                 priority
-                data-ai-hint="deep ocean"
                />
              )}
-             {/* Dynamic Light Rays */}
              <div className="absolute top-0 left-0 right-0 h-64 bg-gradient-to-b from-blue-400/10 to-transparent animate-pulse" />
           </div>
 
-          {/* HUD Overlay */}
           <div className="absolute top-6 left-6 right-6 z-20 flex items-center justify-between pointer-events-none">
             <div className="flex items-center gap-4 pointer-events-auto">
               <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); toggleMute(); }} className="text-white/60 hover:text-primary backdrop-blur-xl bg-white/5 rounded-full border border-white/10">
@@ -199,7 +195,6 @@ export default function MegaFishingPage() {
             </div>
           </div>
 
-          {/* Fish Life */}
           <AnimatePresence>
             {fishList.map(fish => (
               <motion.div
@@ -210,11 +205,12 @@ export default function MegaFishingPage() {
                 style={{ left: `${fish.x}%`, top: `${fish.y}%` }}
                 className="absolute pointer-events-none z-10"
               >
-                <div className={`relative transition-transform duration-500 ${
+                <div className={cn(
+                  "relative transition-transform duration-500",
                   fish.type === 'boss' ? 'scale-[3.5] drop-shadow-[0_0_20px_rgba(225,185,55,0.6)]' : 
                   fish.type === 'rare' ? 'scale-[2] drop-shadow-[0_0_15px_rgba(168,85,247,0.5)]' :
                   fish.type === 'large' ? 'scale-150' : 'scale-100'
-                }`}>
+                )}>
                   <span className="text-5xl sm:text-6xl select-none">{fish.emoji}</span>
                   <div className={cn(
                     "absolute -top-8 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full text-[10px] font-black border backdrop-blur-md shadow-xl whitespace-nowrap",
@@ -227,7 +223,6 @@ export default function MegaFishingPage() {
             ))}
           </AnimatePresence>
 
-          {/* Royal Cannon */}
           <div className="absolute bottom-0 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
              <motion.div 
                animate={{ 
@@ -246,7 +241,6 @@ export default function MegaFishingPage() {
           <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black to-transparent pointer-events-none" />
         </div>
 
-        {/* Controls Section */}
         <div className="px-4 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-4">
           <div className="lg:col-span-2 frosted-glass p-6 sm:p-8 rounded-[2.5rem] border-white/10 space-y-6 bg-black/40">
             <div className="flex flex-col sm:flex-row items-center justify-between gap-6">
@@ -311,4 +305,10 @@ export default function MegaFishingPage() {
       </main>
     </div>
   );
+}
+
+function isClientMounted() {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  return mounted;
 }
