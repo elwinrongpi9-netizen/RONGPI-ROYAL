@@ -45,9 +45,9 @@
     },
     {
       "id": "phonepe-qr",
-      "description": "PhonePe QR Code for Rongpi Chinese Wok",
-      "imageUrl": "https://picsum.photos/seed/phonepeqr/400/600",
-      "imageHint": "phonepe qr"
+      "description": "Official PhonePe QR Code for Rongpi Chinese wok merchant Terminal 3-Q297152786",
+      "imageUrl": "https://picsum.photos/seed/qrcodereal/400/400",
+      "imageHint": "qr code"
     }
   ]
 }

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useWallet } from '@/lib/wallet-context';
 import { useToast } from '@/hooks/use-toast';
-import { Smartphone, QrCode, CreditCard, ChevronRight, CheckCircle2, ShieldCheck, Loader2, ArrowLeft, Coins } from 'lucide-react';
+import { Smartphone, QrCode, CheckCircle2, ShieldCheck, Loader2, ArrowLeft, Coins, ChevronRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
@@ -39,7 +39,6 @@ export default function DepositPage() {
     const numAmt = parseFloat(amount);
     if (!validateAmount(numAmt)) return;
 
-    // BUSINESS UPI ID: Q297152786@ybl
     const upiId = "Q297152786@ybl";
     const name = "Rongpi Chinese wok";
     const upiUrl = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(name)}&am=${numAmt}&cu=INR`;
@@ -78,9 +77,8 @@ export default function DepositPage() {
       setShowQRDisplay(true);
     } else if (method === 'upi') {
       openUPIIntent();
-      // Wait for user to complete app transition before showing verification
       setIsProcessing(true);
-      await new Promise(resolve => setTimeout(resolve, 4000));
+      await new Promise(resolve => setTimeout(resolve, 5000));
       finalizePayment();
     } else {
       setIsProcessing(true);
@@ -144,34 +142,54 @@ export default function DepositPage() {
                 <button onClick={() => setShowQRDisplay(false)} className="text-white flex items-center gap-2 font-black uppercase text-[10px] tracking-widest">
                   <ArrowLeft size={16} /> CANCEL
                 </button>
-                <span className="text-primary font-black uppercase text-[10px] tracking-[0.4em]">Royal Payment Terminal</span>
+                <span className="text-primary font-black uppercase text-[10px] tracking-[0.4em]">PhonePe Royal Terminal</span>
                 <div className="w-16" />
               </div>
 
-              <div className="flex-1 overflow-y-auto p-8 flex flex-col items-center justify-center space-y-10">
-                <div className="text-center space-y-2">
-                  <h3 className="text-3xl font-black text-white tracking-tighter uppercase">SCAN & PAY NOW</h3>
-                  <div className="flex items-center justify-center gap-2 text-primary">
-                    <Coins size={16} />
-                    <span className="text-xs font-black uppercase tracking-[0.2em]">Convert ₹{amount} to {amount} Coins</span>
+              <div className="flex-1 overflow-y-auto p-8 flex flex-col items-center justify-start space-y-8 pt-12">
+                {/* PhonePe Branded Card */}
+                <div className="w-full max-w-[320px] bg-white rounded-[2rem] overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.5)] flex flex-col items-center">
+                  <div className="w-full bg-[#5f259f] p-4 flex flex-col items-center gap-2">
+                     <div className="w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-lg">
+                        <span className="text-[#5f259f] font-black text-xl">पे</span>
+                     </div>
+                     <span className="text-white font-black text-lg tracking-tight">PhonePe</span>
                   </div>
-                </div>
+                  
+                  <div className="w-full p-4 flex flex-col items-center">
+                    <div className="bg-[#f28b27] text-white px-8 py-2 rounded-full text-sm font-black mb-6 shadow-md">
+                      Rongpi Chinese wok
+                    </div>
+                    
+                    <div className="relative w-56 h-56 border-2 border-dashed border-gray-200 p-2 rounded-xl mb-6">
+                      {qrImage && (
+                        <Image 
+                          src={qrImage.imageUrl} 
+                          alt="Payment QR" 
+                          fill 
+                          className="object-contain"
+                          priority
+                        />
+                      )}
+                    </div>
 
-                <div className="relative w-80 h-96 bg-white rounded-[2.5rem] p-6 shadow-[0_20px_60px_rgba(0,0,0,0.8)] gold-glow border-4 border-primary">
-                  {qrImage && (
-                    <Image 
-                      src={qrImage.imageUrl} 
-                      alt="Payment QR" 
-                      fill 
-                      className="object-contain p-6"
-                    />
-                  )}
-                  <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 bg-primary text-background px-6 py-1 rounded-full text-[9px] font-black uppercase tracking-widest whitespace-nowrap">
-                    Business: Rongpi Chinese wok
+                    <div className="flex items-center gap-4 mb-4">
+                       <span className="text-[10px] font-black text-gray-400">BHIM</span>
+                       <div className="h-4 w-px bg-gray-200" />
+                       <span className="text-[10px] font-black text-[#5f259f]">UPI</span>
+                    </div>
+                    <div className="text-[9px] font-bold text-gray-500 uppercase tracking-widest">
+                      Terminal 3-Q297152786
+                    </div>
                   </div>
                 </div>
 
                 <div className="w-full max-w-xs space-y-4">
+                  <div className="text-center p-4 bg-primary/10 rounded-2xl border border-primary/20">
+                     <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em] block mb-1">Payment Amount</span>
+                     <span className="text-3xl font-black text-white">₹{amount}</span>
+                  </div>
+
                   <Button 
                     onClick={openUPIIntent}
                     className="w-full h-14 rounded-2xl bg-white/5 border border-primary/30 text-primary font-black uppercase tracking-widest text-xs hover:bg-primary/10 transition-all"
@@ -188,7 +206,7 @@ export default function DepositPage() {
                 </div>
 
                 <p className="text-[9px] text-muted-foreground font-bold uppercase leading-relaxed tracking-[0.2em] text-center max-w-xs">
-                  Funds will be added to your Royal Wallet after terminal confirmation.
+                  Scanning via PhonePe, GPay, or Paytm will update your Royal Chips balance 1:1.
                 </p>
               </div>
             </motion.div>
