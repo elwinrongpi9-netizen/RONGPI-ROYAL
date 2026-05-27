@@ -6,7 +6,7 @@ import { WalletHeader } from '@/components/wallet-header';
 import { useWallet } from '@/lib/wallet-context';
 import { Button } from '@/components/ui/button';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plane, History, Info, Users, Settings2, Minus, Plus, Volume2, VolumeX } from 'lucide-react';
+import { Plane, History, Info, Users, Settings2, Minus, Plus, Volume2, VolumeX, Hash, Zap } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { playerGameStrategyTips } from '@/ai/flows/player-game-strategy-tips-flow';
 import { useAudio } from '@/hooks/use-audio';
@@ -22,10 +22,32 @@ export default function AviatorPage() {
   const [currentBet, setCurrentBet] = useState<number | null>(null);
   const [history, setHistory] = useState<number[]>([]);
   const [tips, setTips] = useState<string[]>([]);
+  const [periodId, setPeriodId] = useState<string>("");
   
   const requestRef = useRef<number>(0);
   const startTimeRef = useRef<number>(0);
   const crashPointRef = useRef<number>(0);
+
+  // Period ID Generation (24 Hours Running)
+  useEffect(() => {
+    const updatePeriod = () => {
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const day = String(now.getDate()).padStart(2, '0');
+      
+      // Calculate round index based on 30-second cycles (2880 rounds per day)
+      const totalSecondsInDay = (now.getHours() * 3600) + (now.getMinutes() * 60) + now.getSeconds();
+      const roundIndex = Math.floor(totalSecondsInDay / 30) + 1;
+      const id = `${year}${month}${day}A${String(roundIndex).padStart(4, '0')}`;
+      
+      setPeriodId(id);
+    };
+
+    updatePeriod();
+    const interval = setInterval(updatePeriod, 1000);
+    return () => clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     playerGameStrategyTips({ gameName: 'Aviator' }).then(res => setTips(res.tips));
@@ -103,10 +125,16 @@ export default function AviatorPage() {
           {/* Sky Gradient */}
           <div className="absolute inset-0 bg-gradient-to-b from-primary/5 via-transparent to-transparent opacity-50" />
           
-          <div className="absolute top-6 left-6 z-20">
+          {/* Header Controls */}
+          <div className="absolute top-6 left-6 z-20 flex items-center gap-4">
             <Button variant="ghost" size="icon" onClick={toggleMute} className="text-white/40 hover:text-primary backdrop-blur-md bg-white/5 rounded-full">
               {isMuted ? <VolumeX size={20} /> : <Volume2 size={20} />}
             </Button>
+            
+            <div className="flex items-center gap-2 bg-black/40 backdrop-blur-md border border-white/10 px-4 py-2 rounded-full">
+              <Hash className="w-4 h-4 text-primary" />
+              <span className="font-bold text-xs text-white tracking-widest">{periodId || "LOADING..."}</span>
+            </div>
           </div>
 
           <div className="absolute top-6 right-6 flex gap-2 z-20">
@@ -126,6 +154,9 @@ export default function AviatorPage() {
 
           {/* Multiplier Display */}
           <div className="relative z-10 flex flex-col items-center">
+            <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px] mb-2 opacity-50">
+              <Zap className="w-3 h-3" /> FLIGHT MULTIPLIER
+            </div>
             <motion.div
               key={gameState}
               initial={{ scale: 0.9, opacity: 0 }}
@@ -251,3 +282,4 @@ export default function AviatorPage() {
     </div>
   );
 }
+
