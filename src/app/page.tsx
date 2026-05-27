@@ -1,5 +1,7 @@
 
-import React from 'react';
+"use client"
+
+import React, { useState } from 'react';
 import { WalletHeader } from '@/components/wallet-header';
 import { GameGrid } from '@/components/game-grid';
 import { Button } from '@/components/ui/button';
@@ -8,13 +10,30 @@ import {
   CarouselContent,
   CarouselItem,
 } from "@/components/ui/carousel";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { TrendingUp, ShieldCheck, Zap, Gift, User, Trophy } from 'lucide-react';
+import { TrendingUp, ShieldCheck, Zap, Gift, User, Trophy, MessageSquare, Send, MessageCircle } from 'lucide-react';
 import { JackpotTimer } from '@/components/jackpot-timer';
 
 export default function Home() {
+  const [showInviteDialog, setShowInviteDialog] = useState(false);
   const banners = PlaceHolderImages.filter(img => img.id === 'casino-banner-1');
+
+  const shareUrl = "https://rongpi-betting.web.app";
+  const shareMessage = `Join me on RONGPI ROYAL casino! Get a ₹500 bonus on your first deposit. Play Aviator, Wingo, and more. Register here: ${shareUrl}`;
+
+  const shareLinks = {
+    whatsapp: `https://wa.me/?text=${encodeURIComponent(shareMessage)}`,
+    telegram: `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareMessage)}`,
+    sms: `sms:?body=${encodeURIComponent(shareMessage)}`
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -107,7 +126,10 @@ export default function Home() {
                 Invite your friends to Rongpi Royal and get instant bonus for every referral deposit.
               </p>
             </div>
-            <Button className="bg-accent text-background rounded-full px-8 font-bold hover:bg-accent/90">
+            <Button 
+              onClick={() => setShowInviteDialog(true)}
+              className="bg-accent text-background rounded-full px-8 font-bold hover:bg-accent/90"
+            >
               INVITE NOW
             </Button>
           </div>
@@ -133,6 +155,48 @@ export default function Home() {
           <span className="text-[10px] font-bold uppercase">Account</span>
         </div>
       </nav>
+
+      {/* Invite Dialog */}
+      <Dialog open={showInviteDialog} onOpenChange={setShowInviteDialog}>
+        <DialogContent className="frosted-glass border-primary/20 bg-background/95 max-w-sm rounded-[2rem]">
+          <DialogHeader className="text-center">
+            <DialogTitle className="text-2xl font-headline font-bold text-primary">SPREAD THE ROYALTY</DialogTitle>
+            <DialogDescription className="text-muted-foreground uppercase text-[10px] font-bold tracking-widest">
+              Share your link and earn ₹500 bonus
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-3 gap-4 py-6">
+            <a href={shareLinks.whatsapp} target="_blank" rel="noopener noreferrer" className="flex flex-col items-center gap-2 group">
+              <div className="w-14 h-14 rounded-2xl bg-green-500/20 flex items-center justify-center text-green-500 border border-green-500/20 group-hover:scale-110 transition-all">
+                <MessageCircle size={28} />
+              </div>
+              <span className="text-[10px] font-bold uppercase">WhatsApp</span>
+            </a>
+            <a href={shareLinks.telegram} target="_blank" rel="noopener noreferrer" className="flex flex-col items-center gap-2 group">
+              <div className="w-14 h-14 rounded-2xl bg-blue-500/20 flex items-center justify-center text-blue-500 border border-blue-500/20 group-hover:scale-110 transition-all">
+                <Send size={28} />
+              </div>
+              <span className="text-[10px] font-bold uppercase">Telegram</span>
+            </a>
+            <a href={shareLinks.sms} className="flex flex-col items-center gap-2 group">
+              <div className="w-14 h-14 rounded-2xl bg-primary/20 flex items-center justify-center text-primary border border-primary/20 group-hover:scale-110 transition-all">
+                <MessageSquare size={28} />
+              </div>
+              <span className="text-[10px] font-bold uppercase">SMS</span>
+            </a>
+          </div>
+          <Button 
+            variant="outline" 
+            className="rounded-xl border-white/10"
+            onClick={() => {
+              navigator.clipboard.writeText(shareMessage);
+              alert("Invitation link copied!");
+            }}
+          >
+            Copy Link
+          </Button>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
