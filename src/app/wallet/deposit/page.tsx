@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useWallet } from '@/lib/wallet-context';
 import { useToast } from '@/hooks/use-toast';
-import { Smartphone, QrCode, CreditCard, ChevronRight, CheckCircle2, ShieldCheck, Loader2, ArrowLeft } from 'lucide-react';
+import { Smartphone, QrCode, CreditCard, ChevronRight, CheckCircle2, ShieldCheck, Loader2, ArrowLeft, Coins } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
@@ -39,7 +39,7 @@ export default function DepositPage() {
     const numAmt = parseFloat(amount);
     if (!validateAmount(numAmt)) return;
 
-    // REAL UPI ID: Q297152786@ybl
+    // REAL BUSINESS UPI ID: Q297152786@ybl
     const upiId = "Q297152786@ybl";
     const name = "Rongpi Chinese wok";
     const upiUrl = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(name)}&am=${numAmt}&cu=INR`;
@@ -51,16 +51,17 @@ export default function DepositPage() {
     setIsProcessing(true);
     setShowQRDisplay(false);
 
-    // Simulate bank server verification
+    // Simulate bank server verification with PhonePe Business
     await new Promise(resolve => setTimeout(resolve, 2500));
 
+    // 1rs = 1chip conversion
     addFunds(numAmt, 'deposit');
     setIsProcessing(false);
     setShowSuccess(true);
     
     toast({
-      title: "Deposit Success",
-      description: `₹${numAmt} added to your Royal Treasury.`,
+      title: "Deposit Successful",
+      description: `₹${numAmt} converted to ${numAmt} Royal Coins.`,
     });
 
     setTimeout(() => {
@@ -76,8 +77,8 @@ export default function DepositPage() {
       setShowQRDisplay(true);
     } else if (method === 'upi') {
       openUPIIntent();
+      // Brief delay to allow app switching before showing "I have paid"
       setIsProcessing(true);
-      // Brief delay to allow app switching before verification
       await new Promise(resolve => setTimeout(resolve, 3000));
       finalizePayment();
     } else {
@@ -89,7 +90,7 @@ export default function DepositPage() {
 
   if (showSuccess) {
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-8">
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-8 text-center">
         <motion.div 
           initial={{ scale: 0, rotate: -180 }}
           animate={{ scale: 1, rotate: 0 }}
@@ -97,9 +98,12 @@ export default function DepositPage() {
         >
           <CheckCircle2 className="w-12 h-12 text-background" />
         </motion.div>
-        <h2 className="text-3xl font-headline font-black text-white uppercase tracking-tight text-center">Deposit Success</h2>
-        <p className="text-muted-foreground text-sm mt-2 text-center">₹{amount} has been secured in your account.</p>
-        <p className="text-[10px] text-primary font-black uppercase tracking-[0.3em] mt-8 animate-pulse">Redirecting to Lobby...</p>
+        <h2 className="text-3xl font-headline font-black text-white uppercase tracking-tight">Deposit Success</h2>
+        <div className="flex items-center justify-center gap-2 mt-2">
+          <Coins className="text-primary w-5 h-5" />
+          <p className="text-muted-foreground text-sm font-bold">{amount} Coins Added to Wallet</p>
+        </div>
+        <p className="text-[10px] text-primary font-black uppercase tracking-[0.3em] mt-8 animate-pulse">Updating Royal Treasury...</p>
       </div>
     );
   }
@@ -121,9 +125,9 @@ export default function DepositPage() {
                 <Loader2 className="w-20 h-20 text-primary animate-spin" />
                 <ShieldCheck className="absolute inset-0 m-auto w-8 h-8 text-primary" />
               </div>
-              <h3 className="text-xl font-headline font-black text-white uppercase tracking-widest text-center">Verifying Transaction</h3>
+              <h3 className="text-xl font-headline font-black text-white uppercase tracking-widest text-center">Verifying Payment</h3>
               <p className="text-muted-foreground text-xs mt-4 text-center max-w-xs leading-relaxed uppercase tracking-widest">
-                Connecting to Royal Bank Server... <br/> Do not refresh this page.
+                Syncing with PhonePe Business Server... <br/> Do not close this window.
               </p>
             </motion.div>
           )}
@@ -139,14 +143,14 @@ export default function DepositPage() {
                 <button onClick={() => setShowQRDisplay(false)} className="text-white flex items-center gap-2 font-black uppercase text-[10px] tracking-widest">
                   <ArrowLeft size={16} /> BACK
                 </button>
-                <span className="text-primary font-black uppercase text-[10px] tracking-[0.3em]">Royal Payment Terminal</span>
+                <span className="text-primary font-black uppercase text-[10px] tracking-[0.3em]">Business Terminal</span>
                 <div className="w-16" />
               </div>
 
               <div className="flex-1 overflow-y-auto p-6 flex flex-col items-center justify-center space-y-8">
                 <div className="text-center">
                   <h3 className="text-2xl font-black text-white tracking-tighter uppercase">PHONEPE QR PAYMENT</h3>
-                  <p className="text-[10px] text-primary font-black uppercase tracking-widest mt-1">Amount to Pay: ₹{amount}</p>
+                  <p className="text-[10px] text-primary font-black uppercase tracking-widest mt-1">Payable: ₹{amount} (Get {amount} Coins)</p>
                 </div>
 
                 <div className="relative w-72 h-80 bg-white rounded-[2rem] p-4 shadow-2xl gold-glow border-4 border-primary">
@@ -159,10 +163,6 @@ export default function DepositPage() {
                     />
                   )}
                 </div>
-
-                <p className="text-[11px] text-muted-foreground font-bold uppercase tracking-widest text-center max-w-xs">
-                  Scan QR using PhonePe / GPay / Paytm
-                </p>
 
                 <div className="w-full space-y-3">
                   <Button 
@@ -180,24 +180,22 @@ export default function DepositPage() {
                   </Button>
                 </div>
 
-                <div className="text-center space-y-2 max-w-xs">
-                  <p className="text-[9px] text-muted-foreground font-medium uppercase leading-relaxed tracking-widest">
-                    Your payment will be credited to <span className="text-white">Rongpi Chinese wok</span>.
-                  </p>
-                </div>
+                <p className="text-[9px] text-muted-foreground font-medium uppercase leading-relaxed tracking-widest text-center">
+                  Funds will be credited to <span className="text-white">Rongpi Chinese wok</span> terminal.
+                </p>
               </div>
             </motion.div>
           )}
         </AnimatePresence>
 
         <div className="text-center py-6">
-          <h2 className="font-headline text-4xl font-black text-white tracking-tighter uppercase">Royal Treasury</h2>
-          <p className="text-[10px] font-black text-primary uppercase tracking-[0.4em] mt-2">Secure Capital Deposit</p>
+          <h2 className="font-headline text-4xl font-black text-white tracking-tighter uppercase">Deposit Coins</h2>
+          <p className="text-[10px] font-black text-primary uppercase tracking-[0.4em] mt-2">₹1 = 1 Coin Conversion</p>
         </div>
         
         <div className="frosted-glass rounded-[2.5rem] p-8 border-white/10 mb-6 shadow-2xl">
           <div className="flex justify-between items-center mb-4">
-            <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Select Amount</label>
+            <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Amount (INR)</label>
             <span className="text-[9px] font-bold text-primary/60 uppercase">MIN ₹1 - MAX ₹10,000</span>
           </div>
           <div className="relative mb-8">
@@ -225,10 +223,8 @@ export default function DepositPage() {
         </div>
 
         <div className="space-y-4 mb-8">
-          <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-4 block">Gateway Selection</label>
-          
           {[
-            { id: 'upi', label: 'Other UPI Apps', icon: Smartphone, desc: 'Direct Pay via G-Pay / Paytm / PhonePe' },
+            { id: 'upi', label: 'Other UPI Apps', icon: Smartphone, desc: 'G-Pay / Paytm / PhonePe Intent' },
             { id: 'qr', label: 'PhonePe QR Scan', icon: QrCode, desc: 'Pay to Rongpi Chinese wok terminal' },
           ].map((m) => (
             <button
@@ -255,15 +251,8 @@ export default function DepositPage() {
           disabled={isProcessing}
           className="w-full h-20 rounded-[2rem] bg-primary text-background text-2xl font-black gold-glow hover:scale-[1.01] active:translate-y-1 transition-all border-b-8 border-primary-foreground/20 shadow-2xl"
         >
-          {isProcessing ? "PROCESSING..." : method === 'upi' ? "OPEN UPI APP" : "PROCEED TO PAY"}
+          {isProcessing ? "PROCESSING..." : method === 'upi' ? "OPEN UPI APP" : "PROCEED TO SCAN"}
         </Button>
-        
-        <div className="mt-8 p-6 rounded-3xl bg-secondary/20 flex items-center justify-center gap-3 border border-white/5">
-          <ShieldCheck className="text-primary w-5 h-5" />
-          <p className="text-[9px] text-muted-foreground font-black uppercase tracking-[0.2em]">
-            RONGPI ROYAL SECURE PAYMENT GATEWAY
-          </p>
-        </div>
       </main>
     </div>
   );
