@@ -17,12 +17,13 @@ import {
   LogOut,
   ChevronRight,
   Crown,
-  Share2
+  Share2,
+  Fingerprint
 } from 'lucide-react';
 import Link from 'next/link';
 
 export default function ProfilePage() {
-  const { mainBalance, vipLevel, inviteCode } = useWallet();
+  const { mainBalance, vipLevel, inviteCode, numericId } = useWallet();
 
   return (
     <div className="min-h-screen bg-background pb-32">
@@ -38,7 +39,15 @@ export default function ProfilePage() {
             </div>
           </div>
           <h2 className="text-2xl font-headline font-bold text-white uppercase tracking-tight">Royal Player</h2>
-          <p className="text-[10px] text-primary font-black uppercase tracking-[0.3em] mt-1">VIP Level {vipLevel}</p>
+          <div className="flex flex-col items-center gap-1 mt-1">
+             <p className="text-[10px] text-primary font-black uppercase tracking-[0.3em]">VIP Level {vipLevel}</p>
+             {numericId && (
+               <div className="flex items-center gap-1.5 bg-white/5 px-3 py-1 rounded-full border border-white/5">
+                 <Fingerprint size={10} className="text-primary" />
+                 <span className="text-[10px] text-muted-foreground font-black uppercase tracking-widest">UID: {numericId}</span>
+               </div>
+             )}
+          </div>
         </div>
 
         {/* Balance Card */}

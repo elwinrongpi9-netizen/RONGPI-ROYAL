@@ -32,6 +32,7 @@ type WalletContextType = {
   processReferral: (code: string) => Promise<{ success: boolean; message: string }>;
   vipLevel: number;
   inviteCode: string;
+  numericId: number | null;
   referralHistory: ReferralRecord[];
   isLoading: boolean;
 };
@@ -53,8 +54,11 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       let code = 'VP';
       for (let i = 0; i < 5; i++) code += chars.charAt(Math.floor(Math.random() * chars.length));
 
+      const generatedNumericId = Math.floor(100000 + Math.random() * 900000);
+
       setDoc(userRef, {
         uid: MOCK_UID,
+        numericId: generatedNumericId,
         mainBalance: 1000,
         bonusBalance: 250,
         vipLevel: 1,
@@ -164,6 +168,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     processReferral,
     vipLevel: profile?.vipLevel || 1,
     inviteCode: profile?.inviteCode || '',
+    numericId: profile?.numericId || null,
     referralHistory: profile?.referralHistory || [],
     isLoading: profileLoading
   };

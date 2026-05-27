@@ -50,6 +50,7 @@
       "type": "object",
       "properties": {
         "uid": { "type": "string" },
+        "numericId": { "type": "number", "description": "Unique numeric ID for the user (e.g., 564377)" },
         "mainBalance": { "type": "number" },
         "bonusBalance": { "type": "number" },
         "vipLevel": { "type": "number" },
@@ -68,7 +69,7 @@
           }
         }
       },
-      "required": ["uid", "mainBalance", "inviteCode"]
+      "required": ["uid", "numericId", "mainBalance", "inviteCode"]
     }
   },
   "auth": {
