@@ -7,7 +7,19 @@ import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Play, TrendingUp, Zap, Target, SwatchBook, Swords, Crown, Flame, Plane } from 'lucide-react';
+import { 
+  Play, 
+  TrendingUp, 
+  Target, 
+  SwatchBook, 
+  Swords, 
+  Crown, 
+  Flame, 
+  Plane, 
+  Star, 
+  Anchor, 
+  Sparkles 
+} from 'lucide-react';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 const GAMES = [
@@ -125,43 +137,75 @@ export function GameGrid() {
                 )}
               </div>
 
-              {/* Aviator Premium Flight Animation */}
-              {game.id === 'aviator' && (
-                <div className="absolute top-12 left-1/2 -translate-x-1/2 z-30 group-hover:-translate-y-2 transition-transform duration-500">
+              {/* Premium Game Flourishes */}
+              <div className="absolute top-12 left-1/2 -translate-x-1/2 z-30 group-hover:-translate-y-2 transition-transform duration-500">
+                {game.id === 'aviator' && (
                   <motion.div
-                    animate={{ 
-                      x: [0, 8, -8, 0], 
-                      y: [0, -8, 8, 0],
-                      rotate: [-10, 10, -10] 
-                    }}
+                    animate={{ x: [0, 8, -8, 0], y: [0, -8, 8, 0], rotate: [-10, 10, -10] }}
                     transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
                   >
                     <Plane className="w-14 h-14 text-red-500 fill-red-500 drop-shadow-[0_0_25px_rgba(239,68,68,0.8)]" />
                   </motion.div>
-                </div>
-              )}
+                )}
 
-              {/* Royal Crown Animation for Wingo */}
-              {game.id === 'wingo' && (
-                <div className="absolute top-12 left-1/2 -translate-x-1/2 z-30 group-hover:-translate-y-2 transition-transform duration-500">
+                {game.id === 'wingo' && (
                   <motion.div
                     animate={{ rotate: [0, 5, -5, 0], scale: [1, 1.1, 1] }}
                     transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
                   >
                     <Crown className="w-12 h-12 text-yellow-500 fill-yellow-500 drop-shadow-[0_0_20px_rgba(234,179,8,0.8)]" />
                   </motion.div>
-                </div>
-              )}
+                )}
+
+                {game.id === 'tiger-dragon' && (
+                  <motion.div
+                    animate={{ y: [0, -5, 0], rotate: [-5, 5, -5] }}
+                    transition={{ repeat: Infinity, duration: 3, ease: "easeInOut" }}
+                  >
+                    <Swords className="w-14 h-14 text-orange-500 drop-shadow-[0_0_20px_rgba(249,115,22,0.6)]" />
+                  </motion.div>
+                )}
+
+                {game.id === 'fortune-spin' && (
+                  <motion.div
+                    animate={{ rotate: 360 }}
+                    transition={{ repeat: Infinity, duration: 8, ease: "linear" }}
+                  >
+                    <Star className="w-14 h-14 text-yellow-400 fill-yellow-400 drop-shadow-[0_0_25px_rgba(234,179,8,0.8)]" />
+                  </motion.div>
+                )}
+
+                {game.id === 'mega-fishing' && (
+                  <motion.div
+                    animate={{ scale: [1, 1.1, 1], y: [0, 5, 0] }}
+                    transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
+                  >
+                    <Anchor className="w-14 h-14 text-blue-400 drop-shadow-[0_0_20px_rgba(14,165,233,0.7)]" />
+                  </motion.div>
+                )}
+
+                {game.id === 'teen-patti' && (
+                  <motion.div
+                    animate={{ opacity: [0.5, 1, 0.5], scale: [1, 1.05, 1] }}
+                    transition={{ repeat: Infinity, duration: 3, ease: "easeInOut" }}
+                  >
+                    <div className="relative">
+                      <SwatchBook className="w-14 h-14 text-purple-500 drop-shadow-[0_0_20px_rgba(168,85,247,0.6)]" />
+                      <Sparkles className="absolute -top-2 -right-2 w-6 h-6 text-white animate-pulse" />
+                    </div>
+                  </motion.div>
+                )}
+              </div>
               
               <CardContent className="relative z-20 h-full flex flex-col justify-end p-8">
-                <div className={`flex flex-col ${['wingo', 'aviator'].includes(game.id) ? 'items-center text-center' : 'items-start'}`}>
+                <div className={`flex flex-col ${['wingo', 'aviator', 'fortune-spin', 'tiger-dragon', 'mega-fishing', 'teen-patti'].includes(game.id) ? 'items-center text-center' : 'items-start'}`}>
                   
-                  <h3 className={`font-headline font-black transition-all duration-300 tracking-tight leading-tight ${['wingo', 'aviator'].includes(game.id) ? 'text-3xl text-white group-hover:scale-110' : 'text-2xl text-white group-hover:text-primary'}`}>
+                  <h3 className="font-headline font-black transition-all duration-300 tracking-tight leading-tight text-3xl text-white group-hover:scale-110">
                     {game.title}
                   </h3>
                   
                   {game.subTitle && (
-                    <p className={`text-[10px] font-black uppercase tracking-[0.25em] mt-2 group-hover:text-white transition-colors ${game.id === 'aviator' ? 'text-red-500/80' : 'text-white/50'}`}>
+                    <p className={`text-[10px] font-black uppercase tracking-[0.25em] mt-2 group-hover:text-white transition-colors text-white/50`}>
                       {game.subTitle}
                     </p>
                   )}
