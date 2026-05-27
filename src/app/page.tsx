@@ -22,9 +22,9 @@ import {
 } from "@/components/ui/dialog";
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { TrendingUp, ShieldCheck, Zap, Gift, User, Trophy, MessageSquare, Send, MessageCircle, Copy, Users, CheckCircle2, Crown, Sparkles } from 'lucide-react';
+import { TrendingUp, ShieldCheck, Zap, Gift, User, Trophy, MessageSquare, Send, MessageCircle, Copy, Users, CheckCircle2, Crown, Sparkles, Share2 } from 'lucide-react';
 import { JackpotTimer } from '@/components/jackpot-timer';
-import { toast } from '@/hooks/use-toast';
+import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 
@@ -33,11 +33,12 @@ export default function Home() {
   const [referralCodeInput, setReferralCodeInput] = useState('');
   const [isRedeeming, setIsRedeeming] = useState(false);
   
-  const { inviteCode, referralHistory, processReferral } = useWallet();
+  const { inviteCode, referralHistory, processReferral, numericId } = useWallet();
+  const { toast } = useToast();
   const banners = PlaceHolderImages.filter(img => img.id === 'casino-banner-1');
 
   const shareUrl = "https://rongpi-betting.web.app";
-  const shareMessage = `Join me on RONGPI ROYAL casino! Use my exclusive invite code: ${inviteCode} to get a ₹500 bonus on your first deposit. Play Aviator, Wingo, and more. Register here: ${shareUrl}`;
+  const shareMessage = `Join me on RONGPI ROYAL! 👑 Use my invite code: ${inviteCode} (ID: ${numericId}) to get a ₹500 Royal Bonus. Start winning now: ${shareUrl}`;
 
   const shareLinks = {
     whatsapp: `https://wa.me/?text=${encodeURIComponent(shareMessage)}`,
@@ -49,7 +50,7 @@ export default function Home() {
     navigator.clipboard.writeText(shareMessage);
     toast({
       title: "Invitation Copied!",
-      description: "You can now paste it to your friends.",
+      description: "Share it with your friends to earn ₹500.",
     });
   };
 
@@ -186,12 +187,12 @@ export default function Home() {
           </div>
           <span className="text-[9px] font-black uppercase tracking-widest">Bonus</span>
         </button>
-        <div className="flex flex-col items-center gap-1.5 text-muted-foreground group">
+        <Link href="/wallet/history" className="flex flex-col items-center gap-1.5 text-muted-foreground group">
           <div className="w-10 h-10 rounded-2xl bg-white/5 flex items-center justify-center group-hover:bg-primary/10 group-hover:text-primary transition-colors">
             <TrendingUp className="w-6 h-6" />
           </div>
           <span className="text-[9px] font-black uppercase tracking-widest">History</span>
-        </div>
+        </Link>
         <Link href="/profile" className="flex flex-col items-center gap-1.5 text-muted-foreground group">
           <div className="w-10 h-10 rounded-2xl bg-white/5 flex items-center justify-center group-hover:bg-primary/10 group-hover:text-primary transition-colors">
             <User className="w-6 h-6" />
@@ -214,11 +215,16 @@ export default function Home() {
           </ShadDialogHeader>
 
           {/* User's Own Code */}
-          <div className="bg-black/40 p-6 rounded-[2rem] border border-white/5 text-center mt-6 shadow-inner">
+          <div className="bg-black/40 p-6 rounded-[2rem] border border-white/5 text-center mt-6 shadow-inner relative group">
             <span className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] block mb-3">Your Royal Invite Code</span>
             <div className="text-4xl font-black text-primary tracking-[0.3em] drop-shadow-[0_0_15px_rgba(225,185,55,0.4)]">{inviteCode}</div>
-            <Button variant="link" size="sm" onClick={copyToClipboard} className="text-[10px] font-black text-primary/60 uppercase tracking-widest mt-2 hover:text-primary">
-              <Copy size={12} className="mr-2" /> Copy Invitation Link
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              onClick={copyToClipboard} 
+              className="w-full text-[10px] font-black text-primary/60 uppercase tracking-widest mt-4 hover:text-primary hover:bg-primary/5 rounded-xl border border-dashed border-primary/20"
+            >
+              <Copy size={12} className="mr-2" /> Copy Full Invitation
             </Button>
           </div>
 
@@ -244,19 +250,19 @@ export default function Home() {
               <div className="w-14 h-14 rounded-[1.25rem] bg-green-500/10 flex items-center justify-center text-green-500 border border-green-500/20 group-hover:scale-110 group-hover:bg-green-500/20 transition-all shadow-lg">
                 <MessageCircle size={28} />
               </div>
-              <span className="text-[10px] font-black uppercase tracking-widest">WhatsApp</span>
+              <span className="text-[10px] font-black uppercase tracking-widest text-center">WhatsApp</span>
             </a>
             <a href={shareLinks.telegram} target="_blank" rel="noopener noreferrer" className="flex flex-col items-center gap-3 group">
               <div className="w-14 h-14 rounded-[1.25rem] bg-blue-500/10 flex items-center justify-center text-blue-500 border border-blue-500/20 group-hover:scale-110 group-hover:bg-blue-500/20 transition-all shadow-lg">
                 <Send size={28} />
               </div>
-              <span className="text-[10px] font-black uppercase tracking-widest">Telegram</span>
+              <span className="text-[10px] font-black uppercase tracking-widest text-center">Telegram</span>
             </a>
             <a href={shareLinks.sms} className="flex flex-col items-center gap-3 group">
               <div className="w-14 h-14 rounded-[1.25rem] bg-primary/10 flex items-center justify-center text-primary border border-primary/20 group-hover:scale-110 group-hover:bg-primary/20 transition-all shadow-lg">
-                <MessageSquare size={28} />
+                <Share2 size={28} />
               </div>
-              <span className="text-[10px] font-black uppercase tracking-widest">SMS</span>
+              <span className="text-[10px] font-black uppercase tracking-widest text-center">Direct Share</span>
             </a>
           </div>
 

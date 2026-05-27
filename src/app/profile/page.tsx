@@ -6,6 +6,7 @@ import { WalletHeader } from '@/components/wallet-header';
 import { useWallet } from '@/lib/wallet-context';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { useToast } from '@/hooks/use-toast';
 import { 
   User, 
   Wallet, 
@@ -22,12 +23,24 @@ import {
   Zap,
   ShieldCheck,
   TrendingUp,
-  Gift
+  Gift,
+  Copy
 } from 'lucide-react';
 import Link from 'next/link';
 
 export default function ProfilePage() {
   const { mainBalance, vipLevel, inviteCode, numericId } = useWallet();
+  const { toast } = useToast();
+
+  const copyInvite = () => {
+    const shareUrl = "https://rongpi-betting.web.app";
+    const shareMessage = `Join me on RONGPI ROYAL! 👑 Use my invite code: ${inviteCode} (ID: ${numericId}) to get a ₹500 Royal Bonus. Start winning now: ${shareUrl}`;
+    navigator.clipboard.writeText(shareMessage);
+    toast({
+      title: "Invitation Copied!",
+      description: "Send it to your friends to earn bonuses.",
+    });
+  };
 
   return (
     <div className="min-h-screen bg-background pb-32">
@@ -77,7 +90,7 @@ export default function ProfilePage() {
           </CardContent>
         </Card>
 
-        {/* Features Row - Moved from Home */}
+        {/* Features Row */}
         <div className="grid grid-cols-2 gap-4">
           {[
             { label: 'Royal Withdraw', icon: Zap, sub: 'Instant Bank Server' },
@@ -96,13 +109,18 @@ export default function ProfilePage() {
         </div>
 
         {/* Invite Code Quick Link */}
-        <div className="p-6 rounded-2xl bg-secondary/30 border border-white/5 flex items-center justify-between">
-          <div className="flex flex-col">
-            <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">My Invite Code</span>
-            <span className="text-xl font-black text-primary tracking-[0.2em]">{inviteCode}</span>
+        <div className="p-8 rounded-[2rem] bg-secondary/30 border border-white/5 flex flex-col gap-6">
+          <div className="flex items-center justify-between">
+            <div className="flex flex-col">
+              <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">My Royal Invite Code</span>
+              <span className="text-3xl font-black text-primary tracking-[0.2em]">{inviteCode}</span>
+            </div>
+            <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center text-primary">
+              <Share2 size={24} />
+            </div>
           </div>
-          <Button variant="ghost" size="icon" className="text-primary hover:bg-primary/10">
-            <Share2 size={20} />
+          <Button onClick={copyInvite} className="w-full bg-white/5 hover:bg-white/10 text-primary font-black uppercase tracking-widest text-xs h-12 rounded-xl border border-dashed border-primary/30">
+            <Copy size={16} className="mr-2" /> Copy & Invite Ally
           </Button>
         </div>
 
