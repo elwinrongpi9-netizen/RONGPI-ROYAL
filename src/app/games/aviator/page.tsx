@@ -1,7 +1,7 @@
 
 "use client"
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { WalletHeader } from '@/components/wallet-header';
 import { useWallet } from '@/lib/wallet-context';
 import { Button } from '@/components/ui/button';
@@ -10,44 +10,54 @@ import { Plane, History, Info, Users, Settings2, Minus, Plus, Volume2, VolumeX, 
 import { useToast } from '@/hooks/use-toast';
 import { playerGameStrategyTips } from '@/ai/flows/player-game-strategy-tips-flow';
 import { useAudio } from '@/hooks/use-audio';
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+type AviatorDuration = 30 | 60 | 180 | 300;
 
 export default function AviatorPage() {
   const { mainBalance, deductFunds, addFunds } = useWallet();
   const { toast } = useToast();
   const { play, stop, isMuted, toggleMute } = useAudio();
   
+  const [duration, setDuration] = useState<AviatorDuration>(30);
   const [multiplier, setMultiplier] = useState(1.00);
   const [gameState, setGameState] = useState<'idle' | 'running' | 'crashed'>('idle');
   const [betAmount, setBetAmount] = useState(10);
   const [currentBet, setCurrentBet] = useState<number | null>(null);
   const [history, setHistory] = useState<number[]>([]);
   const [tips, setTips] = useState<string[]>([]);
-  const [periodId, setPeriodId] = useState<string>("");
+  const [currentDate, setCurrentDate] = useState<Date | null>(null);
   
   const requestRef = useRef<number>(0);
   const startTimeRef = useRef<number>(0);
   const crashPointRef = useRef<number>(0);
 
-  // Period ID Generation (24 Hours Running)
+  // Client-side date initialization to avoid hydration errors
   useEffect(() => {
-    const updatePeriod = () => {
-      const now = new Date();
-      const year = now.getFullYear();
-      const month = String(now.getMonth() + 1).padStart(2, '0');
-      const day = String(now.getDate()).padStart(2, '0');
-      
-      // Calculate round index based on 30-second cycles (2880 rounds per day)
-      const totalSecondsInDay = (now.getHours() * 3600) + (now.getMinutes() * 60) + now.getSeconds();
-      const roundIndex = Math.floor(totalSecondsInDay / 30) + 1;
-      const id = `${year}${month}${day}A${String(roundIndex).padStart(4, '0')}`;
-      
-      setPeriodId(id);
-    };
-
-    updatePeriod();
-    const interval = setInterval(updatePeriod, 1000);
+    setCurrentDate(new Date());
+    const interval = setInterval(() => setCurrentDate(new Date()), 1000);
     return () => clearInterval(interval);
   }, []);
+
+  // Period ID Generation logic synchronized with clock
+  const periodInfo = useMemo(() => {
+    if (!currentDate) return null;
+    const now = currentDate;
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    
+    // Duration code for uniqueness: 30s=3, 60s=1, 180s=2, 300s=5
+    const durationCode = duration === 30 ? '3' : duration === 60 ? '1' : duration === 180 ? '2' : '5';
+    const totalSecondsInDay = (now.getHours() * 3600) + (now.getMinutes() * 60) + now.getSeconds();
+    const roundIndex = Math.floor(totalSecondsInDay / duration) + 1;
+    const paddedIndex = String(roundIndex).padStart(4, '0');
+    
+    return {
+      id: `${year}${month}${day}${durationCode}${paddedIndex}`,
+      modeName: duration === 30 ? '30 SEC' : duration === 60 ? '1 MIN' : duration === 180 ? '3 MIN' : '5 MIN'
+    };
+  }, [currentDate, duration]);
 
   useEffect(() => {
     playerGameStrategyTips({ gameName: 'Aviator' }).then(res => setTips(res.tips));
@@ -61,7 +71,7 @@ export default function AviatorPage() {
 
   const smoothLoop = (time: number) => {
     if (!startTimeRef.current) startTimeRef.current = time;
-    const elapsed = (time - startTimeRef.current) / 1000; // time in seconds
+    const elapsed = (time - startTimeRef.current) / 1000; 
     
     // Smooth exponential growth curve
     const currentMultiplier = 1.00 * Math.pow(1.15, elapsed);
@@ -82,15 +92,15 @@ export default function AviatorPage() {
   const startGame = () => {
     if (gameState === 'running') return;
     
-    if (deductFunds(betAmount, 'bet', 'Aviator')) {
+    if (deductFunds(betAmount, 'bet', `Aviator ${duration}s`)) {
       setCurrentBet(betAmount);
       setGameState('running');
       setMultiplier(1.00);
       startTimeRef.current = 0;
-      crashPointRef.current = 1.05 + (Math.random() * Math.random() * 10); // Dynamic crash point
+      crashPointRef.current = 1.05 + (Math.random() * Math.random() * 10); 
       
       play('bet');
-      play('flight', true); // Start engine sound
+      play('flight', true); 
       
       requestRef.current = requestAnimationFrame(smoothLoop);
     } else {
@@ -102,7 +112,7 @@ export default function AviatorPage() {
     if (gameState !== 'running' || !currentBet) return;
     
     const winAmount = currentBet * multiplier;
-    addFunds(winAmount, 'win', 'Aviator');
+    addFunds(winAmount, 'win', `Aviator ${duration}s`);
     play('win');
     stop('flight');
     setGameState('idle');
@@ -115,17 +125,48 @@ export default function AviatorPage() {
     });
   };
 
+  // Reset game on duration change
+  const handleDurationChange = (val: string) => {
+    const newDur = parseInt(val) as AviatorDuration;
+    setDuration(newDur);
+    setGameState('idle');
+    setMultiplier(1.00);
+    setCurrentBet(null);
+    stop('flight');
+    if (requestRef.current) cancelAnimationFrame(requestRef.current);
+  };
+
   return (
     <div className="min-h-screen bg-background pb-20">
       <WalletHeader />
       
       <main className="p-4 max-w-4xl mx-auto space-y-6">
+        {/* Mode Selector */}
+        <div className="frosted-glass p-2 rounded-2xl border-white/5 bg-black/20">
+          <Tabs value={duration.toString()} onValueChange={handleDurationChange} className="w-full">
+            <TabsList className="grid grid-cols-4 h-12 bg-transparent gap-2">
+              {[
+                { label: '30S', value: 30 },
+                { label: '1M', value: 60 },
+                { label: '3M', value: 180 },
+                { label: '5M', value: 300 }
+              ].map(mode => (
+                <TabsTrigger 
+                  key={mode.value} 
+                  value={mode.value.toString()}
+                  className="rounded-xl data-[state=active]:bg-primary data-[state=active]:text-background font-black text-[11px] uppercase transition-all"
+                >
+                  {mode.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+        </div>
+
         {/* Game Arena */}
         <div className="relative h-[300px] sm:h-[450px] rounded-[2.5rem] bg-[#0A0A0A] border border-white/5 overflow-hidden flex flex-col items-center justify-center shadow-2xl">
-          {/* Sky Gradient */}
           <div className="absolute inset-0 bg-gradient-to-b from-primary/5 via-transparent to-transparent opacity-50" />
           
-          {/* Header Controls */}
           <div className="absolute top-6 left-6 z-20 flex items-center gap-4">
             <Button variant="ghost" size="icon" onClick={toggleMute} className="text-white/40 hover:text-primary backdrop-blur-md bg-white/5 rounded-full">
               {isMuted ? <VolumeX size={20} /> : <Volume2 size={20} />}
@@ -133,7 +174,9 @@ export default function AviatorPage() {
             
             <div className="flex items-center gap-2 bg-black/40 backdrop-blur-md border border-white/10 px-4 py-2 rounded-full">
               <Hash className="w-4 h-4 text-primary" />
-              <span className="font-bold text-xs text-white tracking-widest">{periodId || "LOADING..."}</span>
+              <span className="font-bold text-xs text-white tracking-widest">
+                {periodInfo ? periodInfo.id : "LOADING..."}
+              </span>
             </div>
           </div>
 
@@ -152,10 +195,9 @@ export default function AviatorPage() {
             </AnimatePresence>
           </div>
 
-          {/* Multiplier Display */}
           <div className="relative z-10 flex flex-col items-center">
             <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px] mb-2 opacity-50">
-              <Zap className="w-3 h-3" /> FLIGHT MULTIPLIER
+              <Zap className="w-3 h-3" /> {periodInfo?.modeName || 'FLIGHT'} MULTIPLIER
             </div>
             <motion.div
               key={gameState}
@@ -176,7 +218,6 @@ export default function AviatorPage() {
             )}
           </div>
 
-          {/* Plane Animation */}
           {gameState === 'running' && (
             <motion.div
               animate={{
@@ -191,7 +232,6 @@ export default function AviatorPage() {
             </motion.div>
           )}
 
-          {/* Background Grid Lines for sense of movement */}
           <div className="absolute inset-0 z-0 opacity-10 pointer-events-none">
             <div className="w-full h-full" style={{ backgroundImage: 'radial-gradient(circle, #E1B937 1px, transparent 1px)', backgroundSize: '40px 40px' }} />
           </div>
@@ -282,4 +322,3 @@ export default function AviatorPage() {
     </div>
   );
 }
-
