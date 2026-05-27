@@ -36,6 +36,12 @@ export default function WingoPage() {
   const [betAmount, setBetAmount] = useState(10);
   const [isLocked, setIsLocked] = useState(false);
   const [currentDate, setCurrentDate] = useState<Date | null>(null);
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+    setCurrentDate(new Date());
+  }, []);
 
   // Firestore History
   const roundsQuery = useMemo(() => {
@@ -48,10 +54,6 @@ export default function WingoPage() {
   }, [db, duration]);
 
   const { data: firestoreHistory, loading: historyLoading } = useCollection(roundsQuery);
-
-  useEffect(() => {
-    setCurrentDate(new Date());
-  }, []);
 
   const periodInfo = useMemo(() => {
     if (!currentDate) return null;
@@ -85,6 +87,11 @@ export default function WingoPage() {
   }, [duration]);
 
   useEffect(() => {
+    // Play ting sound during the last 5 seconds
+    if (timeLeft <= 5 && timeLeft > 0) {
+      play('tick');
+    }
+
     // If it's the start of a new round, and we haven't processed the draw yet
     if (timeLeft === duration && periodInfo) {
       handleDraw();
@@ -128,7 +135,7 @@ export default function WingoPage() {
         if (winningColors.includes(selectedBet)) {
           isWin = true;
           if (winningNumber === 0 || winningNumber === 5) {
-             winMultiplier = selectedBet === 'violet' ? 4.5 : 1.59;
+             winMultiplier = 1.59;
           } else {
              winMultiplier = 2;
           }
@@ -170,6 +177,8 @@ export default function WingoPage() {
     const secs = seconds % 60;
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
+
+  if (!isClient) return null;
 
   return (
     <div className="min-h-screen bg-background pb-32">

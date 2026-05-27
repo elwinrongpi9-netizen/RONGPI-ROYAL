@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 
-type AudioType = 'bgm' | 'bet' | 'win' | 'loss' | 'deal' | 'crash' | 'tiger_win' | 'dragon_win' | 'flight';
+type AudioType = 'bgm' | 'bet' | 'win' | 'loss' | 'deal' | 'crash' | 'tiger_win' | 'dragon_win' | 'flight' | 'tick';
 
 const SOUNDS: Record<AudioType, string> = {
   bgm: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3',
@@ -15,6 +15,7 @@ const SOUNDS: Record<AudioType, string> = {
   tiger_win: 'https://assets.mixkit.co/active_storage/sfx/2529/2529-preview.mp3',
   dragon_win: 'https://assets.mixkit.co/active_storage/sfx/2530/2530-preview.mp3',
   flight: 'https://assets.mixkit.co/active_storage/sfx/2567/2567-preview.mp3', // Smooth airplane engine sound
+  tick: 'https://assets.mixkit.co/active_storage/sfx/2572/2572-preview.mp3', // Ting sound for countdown
 };
 
 export function useAudio() {
