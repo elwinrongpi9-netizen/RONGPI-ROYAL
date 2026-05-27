@@ -1,0 +1,76 @@
+
+{
+  "entities": {
+    "GameRound": {
+      "title": "Game Round",
+      "description": "A record of a completed game round, such as Wingo.",
+      "type": "object",
+      "properties": {
+        "periodId": {
+          "type": "string",
+          "description": "Unique identifier for the period (e.g., 202403210001)"
+        },
+        "number": {
+          "type": "number",
+          "description": "The winning number (0-9)"
+        },
+        "colors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The winning colors (e.g., ['red', 'violet'])"
+        },
+        "isBig": {
+          "type": "boolean",
+          "description": "Whether the number was Big (5-9) or Small (0-4)"
+        },
+        "duration": {
+          "type": "number",
+          "description": "The game duration in seconds (30, 60, 180, 300)"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the round was completed"
+        }
+      },
+      "required": [
+        "periodId",
+        "number",
+        "colors",
+        "isBig",
+        "duration",
+        "timestamp"
+      ]
+    },
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Persistent data for a player.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "mainBalance": { "type": "number" },
+        "bonusBalance": { "type": "number" },
+        "vipLevel": { "type": "number" }
+      },
+      "required": ["uid", "mainBalance"]
+    }
+  },
+  "auth": {
+    "providers": [
+      "google.com",
+      "password"
+    ]
+  },
+  "firestore": {
+    "/game_rounds/{roundId}": {
+      "schema": "GameRound",
+      "description": "Global history of game rounds."
+    },
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User specific data and balance."
+    }
+  }
+}

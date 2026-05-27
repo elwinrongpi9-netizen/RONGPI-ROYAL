@@ -7,19 +7,16 @@ import { useWallet } from '@/lib/wallet-context';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { motion, AnimatePresence } from 'framer-motion';
-import { History, Timer, Hash, Trophy, Info, Clock, Zap } from 'lucide-react';
+import { History, Timer, Hash, Trophy, Info, Zap } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useAudio } from '@/hooks/use-audio';
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from '@/lib/utils';
+import { useFirestore, useCollection } from '@/firebase';
+import { collection, query, where, orderBy, limit, setDoc, doc, serverTimestamp } from 'firebase/firestore';
 
 type WingoDuration = 30 | 60 | 180 | 300;
 
-// Color mapping based on user requirements:
-// 0: red & purple (violet)
-// 1: green, 2: red, 3: green, 4: red
-// 5: green & purple (violet)
-// 6: red, 7: green, 8: red, 9: green
 const getColorsForNumber = (num: number): string[] => {
   if (num === 0) return ['red', 'violet'];
   if (num === 5) return ['green', 'violet'];
@@ -31,16 +28,27 @@ export default function WingoPage() {
   const { deductFunds, addFunds } = useWallet();
   const { toast } = useToast();
   const { play } = useAudio();
+  const db = useFirestore();
   
   const [duration, setDuration] = useState<WingoDuration>(30);
   const [timeLeft, setTimeLeft] = useState(30);
   const [selectedBet, setSelectedBet] = useState<'green' | 'red' | 'violet' | 'big' | 'small' | number | null>(null);
   const [betAmount, setBetAmount] = useState(10);
   const [isLocked, setIsLocked] = useState(false);
-  const [history, setHistory] = useState<any[]>([]);
   const [currentDate, setCurrentDate] = useState<Date | null>(null);
 
-  // Set initial date on client only to avoid hydration mismatch
+  // Firestore History
+  const roundsQuery = useMemo(() => {
+    return query(
+      collection(db, 'game_rounds'),
+      where('duration', '==', duration),
+      orderBy('timestamp', 'desc'),
+      limit(20)
+    );
+  }, [db, duration]);
+
+  const { data: firestoreHistory, loading: historyLoading } = useCollection(roundsQuery);
+
   useEffect(() => {
     setCurrentDate(new Date());
   }, []);
@@ -65,12 +73,6 @@ export default function WingoPage() {
   }, [currentDate, duration]);
 
   useEffect(() => {
-    setSelectedBet(null);
-    setIsLocked(false);
-    setHistory([]); 
-  }, [duration]);
-
-  useEffect(() => {
     const timer = setInterval(() => {
       const now = new Date();
       setCurrentDate(now);
@@ -83,17 +85,31 @@ export default function WingoPage() {
   }, [duration]);
 
   useEffect(() => {
-    if (history.length > 0 && history[0].period === periodInfo?.id) return;
+    // If it's the start of a new round, and we haven't processed the draw yet
     if (timeLeft === duration && periodInfo) {
-       handleDraw();
+      handleDraw();
     }
-  }, [periodInfo?.id, timeLeft, duration]);
+  }, [timeLeft, duration]);
 
-  const handleDraw = () => {
+  const handleDraw = async () => {
     const winningNumber = Math.floor(Math.random() * 10);
     const winningColors = getColorsForNumber(winningNumber);
     const isBig = winningNumber >= 5;
     
+    // Save to Firestore so everyone sees the same result
+    const roundId = periodInfo?.id || Date.now().toString();
+    const roundDocRef = doc(db, 'game_rounds', roundId);
+    
+    setDoc(roundDocRef, {
+      periodId: roundId,
+      number: winningNumber,
+      colors: winningColors,
+      isBig,
+      duration: duration,
+      timestamp: serverTimestamp()
+    }).catch(err => console.error("Error saving round:", err));
+
+    // Handle user's personal bet result
     if (selectedBet !== null) {
       let isWin = false;
       let winMultiplier = 1;
@@ -106,14 +122,11 @@ export default function WingoPage() {
       } else if (selectedBet === 'big' || selectedBet === 'small') {
         if ((selectedBet === 'big' && isBig) || (selectedBet === 'small' && !isBig)) {
           isWin = true;
-          winMultiplier = 1.9; // 10 bet -> 9 profit (19 total return)
+          winMultiplier = 1.9;
         }
       } else {
-        // color bets
         if (winningColors.includes(selectedBet)) {
           isWin = true;
-          // Payout adjustment for split numbers (0 and 5)
-          // Requirement: 10 bet becomes 15.9 (1.59x multiplier)
           if (winningNumber === 0 || winningNumber === 5) {
              winMultiplier = selectedBet === 'violet' ? 4.5 : 1.59;
           } else {
@@ -133,13 +146,6 @@ export default function WingoPage() {
       }
     }
 
-    setHistory(h => [{ 
-      number: winningNumber, 
-      colors: winningColors,
-      isBig,
-      period: periodInfo?.id || '---', 
-      time: new Date().toLocaleTimeString() 
-    }, ...h].slice(0, 10));
     setSelectedBet(null);
     setIsLocked(false);
   };
@@ -216,12 +222,12 @@ export default function WingoPage() {
           </div>
 
           <div className="flex gap-2 justify-center mb-4">
-            {history.slice(0, 5).map((h, i) => (
+            {firestoreHistory?.slice(0, 5).map((h, i) => (
               <motion.div 
                 initial={{ scale: 0, opacity: 0 }} 
                 animate={{ scale: 1, opacity: 1 }} 
                 transition={{ delay: i * 0.1 }}
-                key={i} 
+                key={h.periodId} 
                 className={cn(
                   "w-6 h-6 rounded-full border border-white/10 shadow-lg flex items-center justify-center text-[10px] font-black text-white",
                   h.colors.length > 1 
@@ -306,11 +312,17 @@ export default function WingoPage() {
             <span className="text-[10px] font-bold text-muted-foreground uppercase">{periodInfo?.modeName || 'Wingo'}</span>
           </div>
           <div className="divide-y divide-white/5">
-            {history.length > 0 ? history.map((h, i) => (
-              <div key={i} className="flex items-center justify-between p-5 hover:bg-white/5 transition-colors">
+            {historyLoading ? (
+              <div className="p-12 text-center text-muted-foreground animate-pulse uppercase text-xs font-black tracking-widest">
+                Fetching Royal Records...
+              </div>
+            ) : firestoreHistory && firestoreHistory.length > 0 ? firestoreHistory.map((h) => (
+              <div key={h.periodId} className="flex items-center justify-between p-5 hover:bg-white/5 transition-colors">
                 <div className="flex flex-col">
-                   <span className="text-xs font-black text-white">{h.period}</span>
-                   <span className="text-[10px] text-muted-foreground uppercase">{h.time}</span>
+                   <span className="text-xs font-black text-white">{h.periodId}</span>
+                   <span className="text-[10px] text-muted-foreground uppercase">
+                     {h.timestamp?.toDate ? h.timestamp.toDate().toLocaleTimeString() : '---'}
+                   </span>
                 </div>
                 <div className="flex items-center gap-6">
                   <Badge variant="outline" className={cn(
