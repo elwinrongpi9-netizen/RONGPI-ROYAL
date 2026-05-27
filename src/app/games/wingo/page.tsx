@@ -34,7 +34,7 @@ export default function WingoPage() {
   
   const [duration, setDuration] = useState<WingoDuration>(30);
   const [timeLeft, setTimeLeft] = useState(30);
-  const [selectedBet, setSelectedBet] = useState<'green' | 'red' | 'violet' | number | null>(null);
+  const [selectedBet, setSelectedBet] = useState<'green' | 'red' | 'violet' | 'big' | 'small' | number | null>(null);
   const [betAmount, setBetAmount] = useState(10);
   const [isLocked, setIsLocked] = useState(false);
   const [history, setHistory] = useState<any[]>([]);
@@ -92,6 +92,7 @@ export default function WingoPage() {
   const handleDraw = () => {
     const winningNumber = Math.floor(Math.random() * 10);
     const winningColors = getColorsForNumber(winningNumber);
+    const isBig = winningNumber >= 5;
     
     if (selectedBet !== null) {
       let isWin = false;
@@ -102,7 +103,13 @@ export default function WingoPage() {
           isWin = true;
           winMultiplier = 9;
         }
+      } else if (selectedBet === 'big' || selectedBet === 'small') {
+        if ((selectedBet === 'big' && isBig) || (selectedBet === 'small' && !isBig)) {
+          isWin = true;
+          winMultiplier = 1.9; // 10 bet -> 9 profit (19 total return)
+        }
       } else {
+        // color bets
         if (winningColors.includes(selectedBet)) {
           isWin = true;
           // Payout adjustment for split numbers (0 and 5)
@@ -129,6 +136,7 @@ export default function WingoPage() {
     setHistory(h => [{ 
       number: winningNumber, 
       colors: winningColors,
+      isBig,
       period: periodInfo?.id || '---', 
       time: new Date().toLocaleTimeString() 
     }, ...h].slice(0, 10));
@@ -247,6 +255,11 @@ export default function WingoPage() {
           <BetButton color="bg-red-500" label="RED" onClick={() => placeBet('red')} active={selectedBet === 'red'} disabled={isLocked || timeLeft <= 5} />
         </div>
 
+        <div className="grid grid-cols-2 gap-4">
+          <BetButton color="bg-blue-600" label="BIG" payout="1.9X" onClick={() => placeBet('big')} active={selectedBet === 'big'} disabled={isLocked || timeLeft <= 5} />
+          <BetButton color="bg-orange-500" label="SMALL" payout="1.9X" onClick={() => placeBet('small')} active={selectedBet === 'small'} disabled={isLocked || timeLeft <= 5} />
+        </div>
+
         <div className="frosted-glass p-8 rounded-[2rem] border-white/5 shadow-xl bg-black/20">
           <div className="flex items-center justify-between mb-6">
              <h4 className="text-xs font-black text-primary uppercase tracking-widest flex items-center gap-2">
@@ -299,7 +312,13 @@ export default function WingoPage() {
                    <span className="text-xs font-black text-white">{h.period}</span>
                    <span className="text-[10px] text-muted-foreground uppercase">{h.time}</span>
                 </div>
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-6">
+                  <Badge variant="outline" className={cn(
+                    "text-[8px] font-bold border-white/10",
+                    h.isBig ? "text-blue-400" : "text-orange-400"
+                  )}>
+                    {h.isBig ? 'BIG' : 'SMALL'}
+                  </Badge>
                   <div className={cn(
                     "w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm shadow-lg",
                     h.colors.length > 1 
@@ -348,7 +367,7 @@ export default function WingoPage() {
   );
 }
 
-function BetButton({ color, label, onClick, active, disabled }: any) {
+function BetButton({ color, label, payout = "2X", onClick, active, disabled }: any) {
   return (
     <button
       onClick={onClick}
@@ -356,7 +375,7 @@ function BetButton({ color, label, onClick, active, disabled }: any) {
       className={`h-24 rounded-3xl font-black text-sm uppercase text-white shadow-2xl transition-all active:scale-95 flex flex-col items-center justify-center gap-1 ${color} ${active ? 'ring-4 ring-white/50 scale-105 gold-glow' : 'opacity-90 hover:opacity-100'} ${disabled ? 'grayscale opacity-40 cursor-not-allowed' : ''}`}
     >
       <span className="tracking-widest">{label}</span>
-      <span className="text-[9px] font-bold opacity-70">PAYOUT 2X</span>
+      <span className="text-[9px] font-bold opacity-70">PAYOUT {payout}</span>
     </button>
   );
 }
