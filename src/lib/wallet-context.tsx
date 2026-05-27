@@ -5,13 +5,14 @@ import React, { createContext, useContext, useState, useEffect, useMemo } from '
 import { useFirestore, useDoc } from '@/firebase';
 import { doc, setDoc, updateDoc, arrayUnion, query, collection, where, getDocs, increment } from 'firebase/firestore';
 
-type Transaction = {
+export type Transaction = {
   id: string;
   type: 'deposit' | 'withdraw' | 'bet' | 'win' | 'bonus' | 'cashback' | 'referral';
   amount: number;
   game?: string;
   timestamp: Date;
   status: 'pending' | 'completed' | 'failed';
+  details?: string;
 };
 
 type ReferralRecord = {
@@ -27,6 +28,7 @@ type WalletContextType = {
   transactions: Transaction[];
   addFunds: (amount: number, type?: Transaction['type'], game?: string) => void;
   deductFunds: (amount: number, type?: Transaction['type'], game?: string) => boolean;
+  withdrawFunds: (amount: number, bankDetails: any) => Promise<{ success: boolean; message: string }>;
   processReferral: (code: string) => Promise<{ success: boolean; message: string }>;
   vipLevel: number;
   inviteCode: string;
@@ -36,7 +38,7 @@ type WalletContextType = {
 
 const WalletContext = createContext<WalletContextType | undefined>(undefined);
 
-const MOCK_UID = "player_royal_123"; // In a real app, this comes from useUser()
+const MOCK_UID = "player_royal_123"; 
 
 export function WalletProvider({ children }: { children: React.ReactNode }) {
   const db = useFirestore();
@@ -45,7 +47,6 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   
   const [transactions, setTransactions] = useState<Transaction[]>([]);
 
-  // Initialize profile if it doesn't exist
   useEffect(() => {
     if (!profileLoading && !profile) {
       const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -98,11 +99,33 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     return true;
   };
 
+  const withdrawFunds = async (amount: number, bankDetails: any) => {
+    if ((profile?.mainBalance || 0) < amount) {
+      return { success: false, message: "Insufficient balance" };
+    }
+
+    // Deduct funds immediately
+    await updateDoc(userRef, {
+      mainBalance: increment(-amount)
+    });
+
+    const newTx: Transaction = {
+      id: `WD-${Math.random().toString(36).substr(2, 6).toUpperCase()}`,
+      type: 'withdraw',
+      amount: -amount,
+      timestamp: new Date(),
+      status: 'pending',
+      details: `Bank: ${bankDetails.bankName} | A/C: ${bankDetails.accountNumber.slice(-4)}`
+    };
+    
+    setTransactions(prev => [newTx, ...prev]);
+    return { success: true, message: "Withdrawal request submitted! Processing takes 1-2 hours." };
+  };
+
   const processReferral = async (code: string) => {
     if (!code) return { success: false, message: "Code required" };
     if (code === profile?.inviteCode) return { success: false, message: "Cannot refer yourself" };
 
-    // Find the upline user with this code
     const usersRef = collection(db, 'users');
     const q = query(usersRef, where('inviteCode', '==', code.toUpperCase()));
     const querySnapshot = await getDocs(q);
@@ -114,7 +137,6 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     const uplineDoc = querySnapshot.docs[0];
     const uplineRef = doc(db, 'users', uplineDoc.id);
 
-    // 1. Give ₹500 to the upline
     updateDoc(uplineRef, {
       mainBalance: increment(500),
       referralHistory: arrayUnion({
@@ -125,7 +147,6 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       })
     });
 
-    // 2. Mark this user as referred
     updateDoc(userRef, {
       referredBy: uplineDoc.id
     });
@@ -139,6 +160,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     transactions,
     addFunds,
     deductFunds,
+    withdrawFunds,
     processReferral,
     vipLevel: profile?.vipLevel || 1,
     inviteCode: profile?.inviteCode || '',
