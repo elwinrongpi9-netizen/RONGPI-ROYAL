@@ -33,6 +33,12 @@ export default function AviatorPage() {
   const requestRef = useRef<number>(0);
   const flightStartRef = useRef<number>(0);
   const crashPointRef = useRef<number>(0);
+  const gameStateRef = useRef<'betting' | 'flying' | 'crashed' | 'waiting'>('waiting');
+
+  // Sync ref with state
+  useEffect(() => {
+    gameStateRef.current = gameState;
+  }, [gameState]);
 
   // Biased Engine Logic: 50% Low, 30% Medium, 20% High/Mega
   const generateCrashPoint = () => {
@@ -75,7 +81,7 @@ export default function AviatorPage() {
 
       if (elapsedInRound < BETTING_DURATION) {
         setTimeLeft(BETTING_DURATION - elapsedInRound);
-        if (gameState !== 'betting') {
+        if (gameStateRef.current !== 'betting') {
           setGameState('betting');
           setMultiplier(1.00);
           stop('flight');
@@ -85,30 +91,27 @@ export default function AviatorPage() {
         const flightTime = elapsedInRound - BETTING_DURATION;
         setTimeLeft(duration - elapsedInRound);
 
-        if (gameState === 'betting' && flightTime >= 0) {
+        if (gameStateRef.current === 'betting' && flightTime >= 0) {
           startFlight();
         }
       }
     }, 1000);
     
     return () => clearInterval(interval);
-  }, [isMounted, duration, gameState]);
-
-  const startFlight = () => {
-    setGameState('flying');
-    flightStartRef.current = performance.now();
-    play('flight', true);
-    requestRef.current = requestAnimationFrame(updateMultiplier);
-  };
+  }, [isMounted, duration]);
 
   const updateMultiplier = (time: number) => {
-    if (gameState !== 'flying') return;
+    // Read from ref to avoid stale closure
+    if (gameStateRef.current !== 'flying') return;
     
+    if (!flightStartRef.current) flightStartRef.current = time;
     const elapsedSeconds = (time - flightStartRef.current) / 1000;
-    const currentMult = Math.pow(1.15, elapsedSeconds);
+    
+    // Increased growth rate for more excitement (1.2x per second)
+    const currentMult = Math.pow(1.20, elapsedSeconds);
 
     const maxSafeTime = duration - 5; 
-    const maxSafeMult = Math.pow(1.15, maxSafeTime);
+    const maxSafeMult = Math.pow(1.20, maxSafeTime);
     const finalCrashPoint = Math.min(crashPointRef.current, maxSafeMult);
 
     if (currentMult >= finalCrashPoint) {
@@ -117,6 +120,15 @@ export default function AviatorPage() {
       setMultiplier(currentMult);
       requestRef.current = requestAnimationFrame(updateMultiplier);
     }
+  };
+
+  const startFlight = () => {
+    setGameState('flying');
+    setMultiplier(1.00);
+    flightStartRef.current = 0; // Reset for updateMultiplier
+    play('flight', true);
+    if (requestRef.current) cancelAnimationFrame(requestRef.current);
+    requestRef.current = requestAnimationFrame(updateMultiplier);
   };
 
   const handleCrash = (finalValue: number) => {
@@ -247,7 +259,7 @@ export default function AviatorPage() {
                 <motion.span 
                   initial={{ opacity: 0, x: 20 }}
                   animate={{ opacity: 1, x: 0 }}
-                  key={i} 
+                  key={`${i}-${h}`} 
                   className={`text-[10px] font-black px-3 py-1 rounded-full border ${h > 10 ? 'bg-accent/20 border-accent text-accent' : h > 2 ? 'bg-primary/20 border-primary text-primary' : 'bg-secondary border-white/10 text-muted-foreground'}`}
                 >
                   {h.toFixed(2)}x
@@ -263,7 +275,6 @@ export default function AviatorPage() {
               </div>
             )}
             <motion.div
-              key={multiplier}
               className={`text-7xl sm:text-9xl font-headline font-black tabular-nums tracking-tighter ${gameState === 'crashed' ? 'text-destructive drop-shadow-[0_0_30px_rgba(239,68,68,0.5)]' : 'text-white'}`}
             >
               {multiplier.toFixed(2)}x
