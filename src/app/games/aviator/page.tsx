@@ -6,7 +6,7 @@ import { WalletHeader } from '@/components/wallet-header';
 import { useWallet } from '@/lib/wallet-context';
 import { Button } from '@/components/ui/button';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plane, History, Info, Users, Settings2, Minus, Plus, Volume2, VolumeX, Hash, Zap } from 'lucide-react';
+import { Plane, History, Info, Users, Settings2, Minus, Plus, Volume2, VolumeX, Hash, Zap, Timer } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { playerGameStrategyTips } from '@/ai/flows/player-game-strategy-tips-flow';
 import { useAudio } from '@/hooks/use-audio';
@@ -21,33 +21,135 @@ export default function AviatorPage() {
   
   const [duration, setDuration] = useState<AviatorDuration>(30);
   const [multiplier, setMultiplier] = useState(1.00);
-  const [gameState, setGameState] = useState<'idle' | 'running' | 'crashed'>('idle');
+  const [gameState, setGameState] = useState<'betting' | 'flying' | 'crashed' | 'waiting'>('betting');
+  const [timeLeft, setTimeLeft] = useState(0);
   const [betAmount, setBetAmount] = useState(10);
   const [currentBet, setCurrentBet] = useState<number | null>(null);
   const [history, setHistory] = useState<number[]>([]);
   const [tips, setTips] = useState<string[]>([]);
   const [currentDate, setCurrentDate] = useState<Date | null>(null);
+  const [isClient, setIsClient] = useState(false);
   
   const requestRef = useRef<number>(0);
-  const startTimeRef = useRef<number>(0);
+  const flightStartRef = useRef<number>(0);
   const crashPointRef = useRef<number>(0);
 
-  // Client-side date initialization to avoid hydration errors
+  // Client-side initialization
   useEffect(() => {
+    setIsClient(true);
     setCurrentDate(new Date());
-    const interval = setInterval(() => setCurrentDate(new Date()), 1000);
-    return () => clearInterval(interval);
-  }, []);
+    playerGameStrategyTips({ gameName: 'Aviator' }).then(res => setTips(res.tips));
+    play('bgm', true);
+    return () => {
+      stop('bgm');
+      stop('flight');
+      if (requestRef.current) cancelAnimationFrame(requestRef.current);
+    };
+  }, [play, stop]);
 
-  // Period ID Generation logic synchronized with clock
+  // Sync with real clock
+  useEffect(() => {
+    if (!isClient) return;
+    
+    const interval = setInterval(() => {
+      const now = new Date();
+      setCurrentDate(now);
+      
+      const totalSecondsInDay = (now.getHours() * 3600) + (now.getMinutes() * 60) + now.getSeconds();
+      const elapsedInRound = totalSecondsInDay % duration;
+      const remaining = duration - elapsedInRound;
+      
+      setTimeLeft(remaining);
+
+      // Betting phase: first 8 seconds of the round
+      if (elapsedInRound < 8) {
+        if (gameState !== 'betting') {
+          setGameState('betting');
+          setMultiplier(1.00);
+          stop('flight');
+        }
+      } 
+      // Flight phase: starts after 8 seconds
+      else if (elapsedInRound >= 8) {
+        if (gameState === 'betting') {
+          startFlight();
+        }
+      }
+    }, 1000);
+    
+    return () => clearInterval(interval);
+  }, [isClient, duration, gameState]);
+
+  const startFlight = () => {
+    setGameState('flying');
+    flightStartRef.current = performance.now();
+    // Deterministic-looking crash point for this period
+    crashPointRef.current = 1.05 + (Math.random() * Math.random() * 8); 
+    play('flight', true);
+    requestRef.current = requestAnimationFrame(updateMultiplier);
+  };
+
+  const updateMultiplier = (time: number) => {
+    if (gameState !== 'flying') return;
+    
+    const elapsedSeconds = (time - flightStartRef.current) / 1000;
+    const currentMult = Math.pow(1.12, elapsedSeconds);
+
+    if (currentMult >= crashPointRef.current) {
+      handleCrash();
+    } else {
+      setMultiplier(currentMult);
+      requestRef.current = requestAnimationFrame(updateMultiplier);
+    }
+  };
+
+  const handleCrash = () => {
+    setGameState('crashed');
+    setMultiplier(crashPointRef.current);
+    play('crash');
+    stop('flight');
+    setHistory(h => [crashPointRef.current, ...h].slice(0, 8));
+    setCurrentBet(null);
+    if (requestRef.current) cancelAnimationFrame(requestRef.current);
+  };
+
+  const placeBet = () => {
+    if (gameState !== 'betting') {
+      toast({ title: "Betting Closed", description: "Wait for the next round", variant: "destructive" });
+      return;
+    }
+    if (currentBet) return;
+
+    if (deductFunds(betAmount, 'bet', `Aviator ${duration}s`)) {
+      setCurrentBet(betAmount);
+      play('bet');
+      toast({ title: "Bet Placed", description: `Wager of ₹${betAmount} confirmed.` });
+    } else {
+      toast({ title: "Insufficient Balance", variant: "destructive" });
+    }
+  };
+
+  const cashOut = () => {
+    if (gameState !== 'flying' || !currentBet) return;
+    
+    const winAmount = currentBet * multiplier;
+    addFunds(winAmount, 'win', `Aviator ${duration}s`);
+    play('win');
+    
+    toast({
+      title: "CASHED OUT!",
+      description: `You won ₹${winAmount.toFixed(2)} at ${multiplier.toFixed(2)}x`,
+    });
+    
+    setCurrentBet(null);
+  };
+
   const periodInfo = useMemo(() => {
     if (!currentDate) return null;
     const now = currentDate;
     const year = now.getFullYear();
     const month = String(now.getMonth() + 1).padStart(2, '0');
     const day = String(now.getDate()).padStart(2, '0');
-    
-    // Duration code for uniqueness: 30s=3, 60s=1, 180s=2, 300s=5
     const durationCode = duration === 30 ? '3' : duration === 60 ? '1' : duration === 180 ? '2' : '5';
     const totalSecondsInDay = (now.getHours() * 3600) + (now.getMinutes() * 60) + now.getSeconds();
     const roundIndex = Math.floor(totalSecondsInDay / duration) + 1;
@@ -59,82 +161,7 @@ export default function AviatorPage() {
     };
   }, [currentDate, duration]);
 
-  useEffect(() => {
-    playerGameStrategyTips({ gameName: 'Aviator' }).then(res => setTips(res.tips));
-    play('bgm', true);
-    return () => {
-      stop('bgm');
-      stop('flight');
-      if (requestRef.current) cancelAnimationFrame(requestRef.current);
-    };
-  }, [play, stop]);
-
-  const smoothLoop = (time: number) => {
-    if (!startTimeRef.current) startTimeRef.current = time;
-    const elapsed = (time - startTimeRef.current) / 1000; 
-    
-    // Smooth exponential growth curve
-    const currentMultiplier = 1.00 * Math.pow(1.15, elapsed);
-    
-    if (currentMultiplier >= crashPointRef.current) {
-      setMultiplier(crashPointRef.current);
-      setGameState('crashed');
-      play('crash');
-      stop('flight');
-      setHistory(h => [crashPointRef.current, ...h].slice(0, 8));
-      setCurrentBet(null);
-    } else {
-      setMultiplier(currentMultiplier);
-      requestRef.current = requestAnimationFrame(smoothLoop);
-    }
-  };
-
-  const startGame = () => {
-    if (gameState === 'running') return;
-    
-    if (deductFunds(betAmount, 'bet', `Aviator ${duration}s`)) {
-      setCurrentBet(betAmount);
-      setGameState('running');
-      setMultiplier(1.00);
-      startTimeRef.current = 0;
-      crashPointRef.current = 1.05 + (Math.random() * Math.random() * 10); 
-      
-      play('bet');
-      play('flight', true); 
-      
-      requestRef.current = requestAnimationFrame(smoothLoop);
-    } else {
-      toast({ title: "Insufficient Balance", variant: "destructive" });
-    }
-  };
-
-  const cashOut = () => {
-    if (gameState !== 'running' || !currentBet) return;
-    
-    const winAmount = currentBet * multiplier;
-    addFunds(winAmount, 'win', `Aviator ${duration}s`);
-    play('win');
-    stop('flight');
-    setGameState('idle');
-    if (requestRef.current) cancelAnimationFrame(requestRef.current);
-    setCurrentBet(null);
-    
-    toast({
-      title: "CASHED OUT!",
-      description: `You won ₹${winAmount.toFixed(2)} at ${multiplier.toFixed(2)}x`,
-    });
-  };
-
-  // Reset game on duration change
-  const handleDurationChange = (val: string) => {
-    const newDur = parseInt(val) as AviatorDuration;
-    setDuration(newDur);
-    setGameState('idle');
-    setMultiplier(1.00);
-    setCurrentBet(null);
-    stop('flight');
-    if (requestRef.current) cancelAnimationFrame(requestRef.current);
-  };
+  if (!isClient) return null;
 
   return (
     <div className="min-h-screen bg-background pb-20">
@@ -143,7 +170,7 @@ export default function AviatorPage() {
       <main className="p-4 max-w-4xl mx-auto space-y-6">
         {/* Mode Selector */}
         <div className="frosted-glass p-2 rounded-2xl border-white/5 bg-black/20">
-          <Tabs value={duration.toString()} onValueChange={handleDurationChange} className="w-full">
+          <Tabs value={duration.toString()} onValueChange={(v) => setDuration(parseInt(v) as AviatorDuration)} className="w-full">
             <TabsList className="grid grid-cols-4 h-12 bg-transparent gap-2">
               {[
                 { label: '30S', value: 30 },
@@ -167,6 +194,23 @@ export default function AviatorPage() {
         <div className="relative h-[300px] sm:h-[450px] rounded-[2.5rem] bg-[#0A0A0A] border border-white/5 overflow-hidden flex flex-col items-center justify-center shadow-2xl">
           <div className="absolute inset-0 bg-gradient-to-b from-primary/5 via-transparent to-transparent opacity-50" />
           
+          {/* Status Overlay */}
+          <AnimatePresence>
+            {gameState === 'betting' && (
+              <motion.div 
+                initial={{ opacity: 0 }} 
+                animate={{ opacity: 1 }} 
+                exit={{ opacity: 0 }}
+                className="absolute inset-0 z-20 bg-background/60 backdrop-blur-sm flex flex-col items-center justify-center"
+              >
+                <div className="text-primary font-black text-2xl uppercase tracking-[0.3em] mb-2 animate-pulse">Wait for next round</div>
+                <div className="text-white text-5xl font-black tabular-nums">
+                   00:{timeLeft.toString().padStart(2, '0')}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
           <div className="absolute top-6 left-6 z-20 flex items-center gap-4">
             <Button variant="ghost" size="icon" onClick={toggleMute} className="text-white/40 hover:text-primary backdrop-blur-md bg-white/5 rounded-full">
               {isMuted ? <VolumeX size={20} /> : <Volume2 size={20} />}
@@ -175,7 +219,7 @@ export default function AviatorPage() {
             <div className="flex items-center gap-2 bg-black/40 backdrop-blur-md border border-white/10 px-4 py-2 rounded-full">
               <Hash className="w-4 h-4 text-primary" />
               <span className="font-bold text-xs text-white tracking-widest">
-                {periodInfo ? periodInfo.id : "LOADING..."}
+                {periodInfo?.id || "LOADING..."}
               </span>
             </div>
           </div>
@@ -200,9 +244,7 @@ export default function AviatorPage() {
               <Zap className="w-3 h-3" /> {periodInfo?.modeName || 'FLIGHT'} MULTIPLIER
             </div>
             <motion.div
-              key={gameState}
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
+              key={multiplier}
               className={`text-7xl sm:text-9xl font-headline font-black tabular-nums tracking-tighter ${gameState === 'crashed' ? 'text-destructive drop-shadow-[0_0_30px_rgba(239,68,68,0.5)]' : 'text-white'}`}
             >
               {multiplier.toFixed(2)}x
@@ -218,7 +260,7 @@ export default function AviatorPage() {
             )}
           </div>
 
-          {gameState === 'running' && (
+          {gameState === 'flying' && (
             <motion.div
               animate={{
                 x: [0, 10, 0, -10, 0],
@@ -243,11 +285,11 @@ export default function AviatorPage() {
             <div className="flex items-center justify-between">
               <span className="text-xs font-black text-muted-foreground uppercase tracking-widest">Wager Amount</span>
               <div className="flex items-center gap-4 bg-black/20 p-2 rounded-2xl border border-white/5">
-                <Button size="icon" variant="ghost" className="w-8 h-8 rounded-lg hover:bg-primary/20" onClick={() => setBetAmount(Math.max(10, betAmount - 10))}>
+                <Button size="icon" variant="ghost" className="w-8 h-8 rounded-lg hover:bg-primary/20" onClick={() => setBetAmount(Math.max(10, betAmount - 10))} disabled={gameState !== 'betting' || !!currentBet}>
                   <Minus size={16} />
                 </Button>
                 <span className="font-bold text-xl min-w-[60px] text-center">₹{betAmount}</span>
-                <Button size="icon" variant="ghost" className="w-8 h-8 rounded-lg hover:bg-primary/20" onClick={() => setBetAmount(betAmount + 10)}>
+                <Button size="icon" variant="ghost" className="w-8 h-8 rounded-lg hover:bg-primary/20" onClick={() => setBetAmount(betAmount + 10)} disabled={gameState !== 'betting' || !!currentBet}>
                   <Plus size={16} />
                 </Button>
               </div>
@@ -255,13 +297,13 @@ export default function AviatorPage() {
 
             <div className="grid grid-cols-4 gap-2">
               {[10, 50, 100, 500].map(amt => (
-                <Button key={amt} variant="secondary" size="sm" className={`rounded-xl font-bold border ${betAmount === amt ? 'border-primary text-primary' : 'border-transparent'}`} onClick={() => setBetAmount(amt)}>
+                <Button key={amt} variant="secondary" size="sm" className={`rounded-xl font-bold border ${betAmount === amt ? 'border-primary text-primary' : 'border-transparent'}`} onClick={() => setBetAmount(amt)} disabled={gameState !== 'betting' || !!currentBet}>
                   ₹{amt}
                 </Button>
               ))}
             </div>
 
-            {gameState === 'running' && currentBet ? (
+            {currentBet && gameState === 'flying' ? (
               <Button 
                 onClick={cashOut}
                 className="w-full h-20 rounded-2xl bg-accent text-background text-2xl font-black neon-copper border-b-8 border-accent-foreground/20 hover:translate-y-1 transition-all flex flex-col items-center justify-center gap-1"
@@ -271,11 +313,11 @@ export default function AviatorPage() {
               </Button>
             ) : (
               <Button 
-                onClick={startGame}
-                disabled={gameState === 'running'}
-                className="w-full h-20 rounded-2xl bg-primary text-background text-2xl font-black gold-glow border-b-8 border-primary-foreground/20 hover:translate-y-1 active:translate-y-2 transition-all uppercase tracking-widest"
+                onClick={placeBet}
+                disabled={gameState !== 'betting' || !!currentBet}
+                className={`w-full h-20 rounded-2xl text-background text-2xl font-black border-b-8 transition-all uppercase tracking-widest ${currentBet ? 'bg-secondary text-muted-foreground border-transparent' : 'bg-primary gold-glow border-primary-foreground/20'}`}
               >
-                {gameState === 'running' ? 'WAITING...' : 'PLACE BET'}
+                {currentBet ? 'BET CONFIRMED' : gameState === 'betting' ? 'PLACE BET' : 'WAITING...'}
               </Button>
             )}
           </div>
