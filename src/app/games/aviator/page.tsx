@@ -22,16 +22,40 @@ export default function AviatorPage() {
   const [currentBet, setCurrentBet] = useState<number | null>(null);
   const [history, setHistory] = useState<number[]>([]);
   const [tips, setTips] = useState<string[]>([]);
-  const intervalRef = useRef<NodeJS.Timeout | null>(null);
+  
+  const requestRef = useRef<number>(0);
+  const startTimeRef = useRef<number>(0);
+  const crashPointRef = useRef<number>(0);
 
   useEffect(() => {
     playerGameStrategyTips({ gameName: 'Aviator' }).then(res => setTips(res.tips));
     play('bgm', true);
     return () => {
       stop('bgm');
-      if (intervalRef.current) clearInterval(intervalRef.current);
+      stop('flight');
+      if (requestRef.current) cancelAnimationFrame(requestRef.current);
     };
   }, [play, stop]);
+
+  const smoothLoop = (time: number) => {
+    if (!startTimeRef.current) startTimeRef.current = time;
+    const elapsed = (time - startTimeRef.current) / 1000; // time in seconds
+    
+    // Smooth exponential growth curve
+    const currentMultiplier = 1.00 * Math.pow(1.15, elapsed);
+    
+    if (currentMultiplier >= crashPointRef.current) {
+      setMultiplier(crashPointRef.current);
+      setGameState('crashed');
+      play('crash');
+      stop('flight');
+      setHistory(h => [crashPointRef.current, ...h].slice(0, 8));
+      setCurrentBet(null);
+    } else {
+      setMultiplier(currentMultiplier);
+      requestRef.current = requestAnimationFrame(smoothLoop);
+    }
+  };
 
   const startGame = () => {
     if (gameState === 'running') return;
@@ -40,24 +64,13 @@ export default function AviatorPage() {
       setCurrentBet(betAmount);
       setGameState('running');
       setMultiplier(1.00);
+      startTimeRef.current = 0;
+      crashPointRef.current = 1.05 + (Math.random() * Math.random() * 10); // Dynamic crash point
+      
       play('bet');
+      play('flight', true); // Start engine sound
       
-      const crashPoint = Math.random() * 5 + 1.1; 
-      
-      intervalRef.current = setInterval(() => {
-        setMultiplier(prev => {
-          const next = prev + 0.01 + (prev * 0.005);
-          if (next >= crashPoint) {
-            clearInterval(intervalRef.current!);
-            setGameState('crashed');
-            play('crash');
-            setHistory(h => [next, ...h].slice(0, 10));
-            setCurrentBet(null);
-            return next;
-          }
-          return next;
-        });
-      }, 50);
+      requestRef.current = requestAnimationFrame(smoothLoop);
     } else {
       toast({ title: "Insufficient Balance", variant: "destructive" });
     }
@@ -69,8 +82,9 @@ export default function AviatorPage() {
     const winAmount = currentBet * multiplier;
     addFunds(winAmount, 'win', 'Aviator');
     play('win');
+    stop('flight');
     setGameState('idle');
-    clearInterval(intervalRef.current!);
+    if (requestRef.current) cancelAnimationFrame(requestRef.current);
     setCurrentBet(null);
     
     toast({
@@ -80,74 +94,97 @@ export default function AviatorPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background pb-20">
       <WalletHeader />
       
-      <main className="p-4 max-w-4xl mx-auto">
-        {/* Game Area */}
-        <div className="relative h-[300px] sm:h-[400px] rounded-3xl bg-[#0F0F0F] border border-white/5 overflow-hidden flex flex-col items-center justify-center">
-          <div className="absolute top-4 left-4">
-            <Button variant="ghost" size="icon" onClick={toggleMute} className="text-white/40 hover:text-primary">
+      <main className="p-4 max-w-4xl mx-auto space-y-6">
+        {/* Game Arena */}
+        <div className="relative h-[300px] sm:h-[450px] rounded-[2.5rem] bg-[#0A0A0A] border border-white/5 overflow-hidden flex flex-col items-center justify-center shadow-2xl">
+          {/* Sky Gradient */}
+          <div className="absolute inset-0 bg-gradient-to-b from-primary/5 via-transparent to-transparent opacity-50" />
+          
+          <div className="absolute top-6 left-6 z-20">
+            <Button variant="ghost" size="icon" onClick={toggleMute} className="text-white/40 hover:text-primary backdrop-blur-md bg-white/5 rounded-full">
               {isMuted ? <VolumeX size={20} /> : <Volume2 size={20} />}
             </Button>
           </div>
 
-          <div className="absolute top-4 right-4 flex gap-2">
-            {history.map((h, i) => (
-              <span key={i} className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${h > 2 ? 'bg-primary text-background' : 'bg-secondary text-primary'}`}>
-                {h.toFixed(2)}x
-              </span>
-            ))}
+          <div className="absolute top-6 right-6 flex gap-2 z-20">
+            <AnimatePresence>
+              {history.map((h, i) => (
+                <motion.span 
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  key={i} 
+                  className={`text-[10px] font-black px-3 py-1 rounded-full border ${h > 2 ? 'bg-primary/20 border-primary text-primary' : 'bg-secondary border-white/10 text-muted-foreground'}`}
+                >
+                  {h.toFixed(2)}x
+                </motion.span>
+              ))}
+            </AnimatePresence>
           </div>
 
-          <AnimatePresence mode="wait">
+          {/* Multiplier Display */}
+          <div className="relative z-10 flex flex-col items-center">
             <motion.div
-              key={multiplier}
-              initial={{ scale: 0.8, opacity: 0 }}
+              key={gameState}
+              initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              className={`text-6xl sm:text-8xl font-headline font-black ${gameState === 'crashed' ? 'text-destructive' : 'text-white'}`}
+              className={`text-7xl sm:text-9xl font-headline font-black tabular-nums tracking-tighter ${gameState === 'crashed' ? 'text-destructive drop-shadow-[0_0_30px_rgba(239,68,68,0.5)]' : 'text-white'}`}
             >
               {multiplier.toFixed(2)}x
-              {gameState === 'crashed' && <div className="text-xl text-center uppercase tracking-widest mt-2">Flew Away!</div>}
             </motion.div>
-          </AnimatePresence>
+            {gameState === 'crashed' && (
+              <motion.div 
+                initial={{ y: 20, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                className="text-xl font-bold text-destructive uppercase tracking-[0.3em] mt-4"
+              >
+                FLEW AWAY!
+              </motion.div>
+            )}
+          </div>
 
+          {/* Plane Animation */}
           {gameState === 'running' && (
             <motion.div
               animate={{
-                x: [0, 10, 0],
-                y: [0, -10, 0],
-                rotate: [-2, 2, -2]
+                x: [0, 10, 0, -10, 0],
+                y: [0, -15, 0, -5, 0],
+                rotate: [-2, 3, -1, 2, -2]
               }}
-              transition={{ repeat: Infinity, duration: 2 }}
-              className="absolute bottom-10 left-10 text-primary"
+              transition={{ repeat: Infinity, duration: 3, ease: "easeInOut" }}
+              className="absolute bottom-20 left-1/2 -translate-x-1/2 text-primary drop-shadow-[0_0_20px_rgba(225,185,55,0.4)]"
             >
-              <Plane size={60} fill="currentColor" />
+              <Plane size={80} fill="currentColor" />
             </motion.div>
           )}
 
-          <div className="absolute bottom-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary/20 to-transparent" />
+          {/* Background Grid Lines for sense of movement */}
+          <div className="absolute inset-0 z-0 opacity-10 pointer-events-none">
+            <div className="w-full h-full" style={{ backgroundImage: 'radial-gradient(circle, #E1B937 1px, transparent 1px)', backgroundSize: '40px 40px' }} />
+          </div>
         </div>
 
-        {/* Betting Controls */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6">
-          <div className="frosted-glass p-6 rounded-3xl border-white/10">
-            <div className="flex items-center justify-between mb-4">
-              <span className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Bet Amount</span>
-              <div className="flex items-center gap-2">
-                <Button size="icon" variant="outline" className="w-8 h-8 rounded-full" onClick={() => setBetAmount(Math.max(10, betAmount - 10))}>
-                  <Minus className="w-4 h-4" />
+        {/* Controls */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="frosted-glass p-8 rounded-[2rem] border-white/10 space-y-6">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-black text-muted-foreground uppercase tracking-widest">Wager Amount</span>
+              <div className="flex items-center gap-4 bg-black/20 p-2 rounded-2xl border border-white/5">
+                <Button size="icon" variant="ghost" className="w-8 h-8 rounded-lg hover:bg-primary/20" onClick={() => setBetAmount(Math.max(10, betAmount - 10))}>
+                  <Minus size={16} />
                 </Button>
-                <span className="font-bold w-12 text-center">₹{betAmount}</span>
-                <Button size="icon" variant="outline" className="w-8 h-8 rounded-full" onClick={() => setBetAmount(betAmount + 10)}>
-                  <Plus className="w-4 h-4" />
+                <span className="font-bold text-xl min-w-[60px] text-center">₹{betAmount}</span>
+                <Button size="icon" variant="ghost" className="w-8 h-8 rounded-lg hover:bg-primary/20" onClick={() => setBetAmount(betAmount + 10)}>
+                  <Plus size={16} />
                 </Button>
               </div>
             </div>
 
-            <div className="grid grid-cols-4 gap-2 mb-6">
+            <div className="grid grid-cols-4 gap-2">
               {[10, 50, 100, 500].map(amt => (
-                <Button key={amt} variant="secondary" size="sm" className="rounded-xl font-bold" onClick={() => setBetAmount(amt)}>
+                <Button key={amt} variant="secondary" size="sm" className={`rounded-xl font-bold border ${betAmount === amt ? 'border-primary text-primary' : 'border-transparent'}`} onClick={() => setBetAmount(amt)}>
                   ₹{amt}
                 </Button>
               ))}
@@ -156,51 +193,58 @@ export default function AviatorPage() {
             {gameState === 'running' && currentBet ? (
               <Button 
                 onClick={cashOut}
-                className="w-full h-16 rounded-2xl bg-accent text-background text-xl font-bold neon-copper border-b-4 border-accent-foreground/20 hover:translate-y-1 transition-all"
+                className="w-full h-20 rounded-2xl bg-accent text-background text-2xl font-black neon-copper border-b-8 border-accent-foreground/20 hover:translate-y-1 transition-all flex flex-col items-center justify-center gap-1"
               >
-                CASH OUT <br /> <span className="text-sm">₹{(multiplier * currentBet).toFixed(2)}</span>
+                CASH OUT
+                <span className="text-sm font-bold">RECEIVE ₹{(multiplier * currentBet).toFixed(2)}</span>
               </Button>
             ) : (
               <Button 
                 onClick={startGame}
                 disabled={gameState === 'running'}
-                className="w-full h-16 rounded-2xl bg-primary text-background text-xl font-bold gold-glow border-b-4 border-primary-foreground/20 hover:translate-y-1 transition-all"
+                className="w-full h-20 rounded-2xl bg-primary text-background text-2xl font-black gold-glow border-b-8 border-primary-foreground/20 hover:translate-y-1 active:translate-y-2 transition-all uppercase tracking-widest"
               >
-                BET
+                {gameState === 'running' ? 'WAITING...' : 'PLACE BET'}
               </Button>
             )}
           </div>
 
-          <div className="frosted-glass p-6 rounded-3xl border-white/10 overflow-hidden">
-            <h3 className="text-sm font-bold text-primary mb-4 flex items-center gap-2">
-              <Info className="w-4 h-4" /> AI STRATEGY TIPS
-            </h3>
-            <div className="space-y-3">
-              {tips.length > 0 ? tips.map((tip, i) => (
-                <div key={i} className="flex gap-3 text-xs text-muted-foreground">
-                  <div className="w-1 h-1 bg-primary rounded-full mt-1.5 shrink-0" />
-                  <p>{tip}</p>
-                </div>
-              )) : (
-                <p className="text-xs text-muted-foreground animate-pulse">Analyzing game patterns...</p>
-              )}
+          <div className="frosted-glass p-8 rounded-[2rem] border-white/10 flex flex-col justify-between">
+            <div>
+              <h3 className="text-xs font-black text-primary mb-4 flex items-center gap-2 uppercase tracking-widest">
+                <Info className="w-4 h-4" /> Flight Strategy
+              </h3>
+              <div className="space-y-4">
+                {tips.length > 0 ? tips.map((tip, i) => (
+                  <motion.div 
+                    initial={{ opacity: 0, x: -10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: i * 0.1 }}
+                    key={i} 
+                    className="flex gap-4 text-xs text-muted-foreground leading-relaxed"
+                  >
+                    <div className="w-2 h-2 bg-primary rounded-full mt-1 shrink-0" />
+                    <p>{tip}</p>
+                  </motion.div>
+                )) : (
+                  <div className="space-y-2">
+                    <div className="h-4 bg-white/5 rounded-md animate-pulse w-full" />
+                    <div className="h-4 bg-white/5 rounded-md animate-pulse w-4/5" />
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-        </div>
-
-        {/* Footer info */}
-        <div className="mt-8 flex items-center justify-around text-muted-foreground">
-          <div className="flex flex-col items-center">
-            <Users className="w-5 h-5 mb-1" />
-            <span className="text-[10px] font-bold">1,248 Online</span>
-          </div>
-          <div className="flex flex-col items-center">
-            <History className="w-5 h-5 mb-1" />
-            <span className="text-[10px] font-bold">Bet History</span>
-          </div>
-          <div className="flex flex-col items-center">
-            <Settings2 className="w-5 h-5 mb-1" />
-            <span className="text-[10px] font-bold">Auto Options</span>
+            
+            <div className="mt-8 flex items-center justify-between pt-6 border-t border-white/5">
+              <div className="flex items-center gap-3">
+                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
+                <span className="text-[10px] font-bold text-muted-foreground uppercase">1,482 Players Airborne</span>
+              </div>
+              <div className="flex gap-4">
+                <History className="w-4 h-4 text-muted-foreground hover:text-primary cursor-pointer transition-colors" />
+                <Settings2 className="w-4 h-4 text-muted-foreground hover:text-primary cursor-pointer transition-colors" />
+              </div>
+            </div>
           </div>
         </div>
       </main>
