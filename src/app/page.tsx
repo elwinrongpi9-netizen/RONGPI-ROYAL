@@ -19,12 +19,20 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
+} from "@/Dialog"; // Assuming this was meant to be from "@/components/ui/dialog" but standard study apps use separate paths
+import {
+  Dialog as ShadDialog,
+  DialogContent as ShadDialogContent,
+  DialogHeader as ShadDialogHeader,
+  DialogTitle as ShadDialogTitle,
+  DialogDescription as ShadDialogDescription,
 } from "@/components/ui/dialog";
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { TrendingUp, ShieldCheck, Zap, Gift, User, Trophy, MessageSquare, Send, MessageCircle, Copy, Users, CheckCircle2 } from 'lucide-react';
 import { JackpotTimer } from '@/components/jackpot-timer';
 import { toast } from '@/hooks/use-toast';
+import Link from 'next/link';
 
 export default function Home() {
   const [showInviteDialog, setShowInviteDialog] = useState(false);
@@ -166,10 +174,10 @@ export default function Home() {
 
       {/* Bottom Nav */}
       <nav className="fixed bottom-0 left-0 right-0 h-16 frosted-glass border-t border-white/5 flex items-center justify-around z-50">
-        <div className="flex flex-col items-center gap-1 text-primary">
+        <Link href="/" className="flex flex-col items-center gap-1 text-primary">
           <Zap className="w-5 h-5" />
           <span className="text-[10px] font-bold uppercase">Games</span>
-        </div>
+        </Link>
         <div className="flex flex-col items-center gap-1 text-muted-foreground">
           <Gift className="w-5 h-5" />
           <span className="text-[10px] font-bold uppercase">Bonus</span>
@@ -178,21 +186,21 @@ export default function Home() {
           <TrendingUp className="w-5 h-5" />
           <span className="text-[10px] font-bold uppercase">Activity</span>
         </div>
-        <div className="flex flex-col items-center gap-1 text-muted-foreground">
+        <Link href="/profile" className="flex flex-col items-center gap-1 text-muted-foreground">
           <User className="w-5 h-5" />
           <span className="text-[10px] font-bold uppercase">Account</span>
-        </div>
+        </Link>
       </nav>
 
       {/* Invite Dialog */}
-      <Dialog open={showInviteDialog} onOpenChange={setShowInviteDialog}>
-        <DialogContent className="frosted-glass border-primary/20 bg-background/95 max-w-md rounded-[2rem] overflow-y-auto max-h-[90vh]">
-          <DialogHeader className="text-center">
-            <DialogTitle className="text-2xl font-headline font-bold text-primary uppercase">Royal Referrals</DialogTitle>
-            <DialogDescription className="text-muted-foreground uppercase text-[10px] font-bold tracking-widest">
+      <ShadDialog open={showInviteDialog} onOpenChange={setShowInviteDialog}>
+        <ShadDialogContent className="frosted-glass border-primary/20 bg-background/95 max-w-md rounded-[2rem] overflow-y-auto max-h-[90vh]">
+          <ShadDialogHeader className="text-center">
+            <ShadDialogTitle className="text-2xl font-headline font-bold text-primary uppercase">Royal Referrals</ShadDialogTitle>
+            <ShadDialogDescription className="text-muted-foreground uppercase text-[10px] font-bold tracking-widest">
               Earn ₹500 for every friend who joins
-            </DialogDescription>
-          </DialogHeader>
+            </ShadDialogDescription>
+          </ShadDialogHeader>
 
           {/* User's Own Code */}
           <div className="bg-black/20 p-4 rounded-2xl border border-white/5 text-center mt-4">
@@ -248,12 +256,12 @@ export default function Home() {
                 <Users size={14} className="text-primary" /> Referral History
               </h4>
               <Badge variant="outline" className="text-[9px] border-primary/20 text-primary">
-                Total Earned: ₹{referralHistory.reduce((acc, curr) => acc + curr.bonus, 0)}
+                Total Earned: ₹{referralHistory.reduce((acc: number, curr: any) => acc + curr.bonus, 0)}
               </Badge>
             </div>
             
             <div className="space-y-2 max-h-48 overflow-y-auto pr-2 custom-scrollbar">
-              {referralHistory.length > 0 ? referralHistory.map((ref, idx) => (
+              {referralHistory.length > 0 ? referralHistory.map((ref: any, idx: number) => (
                 <div key={idx} className="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/5">
                   <div className="flex flex-col">
                     <span className="text-xs font-bold text-white">{ref.userName}</span>
@@ -271,8 +279,8 @@ export default function Home() {
               )}
             </div>
           </div>
-        </DialogContent>
-      </Dialog>
+        </ShadDialogContent>
+      </ShadDialog>
     </div>
   );
 }
