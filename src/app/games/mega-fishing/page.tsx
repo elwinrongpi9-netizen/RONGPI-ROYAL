@@ -25,6 +25,14 @@ type Fish = {
   emoji: string;
 };
 
+type Bullet = {
+  id: number;
+  startX: number;
+  startY: number;
+  endX: number;
+  endY: number;
+};
+
 export default function MegaFishingPage() {
   const { deductFunds, addFunds } = useWallet();
   const { toast } = useToast();
@@ -33,6 +41,7 @@ export default function MegaFishingPage() {
   
   const [betAmount, setBetAmount] = useState(0.1);
   const [fishList, setFishList] = useState<Fish[]>([]);
+  const [bullets, setBullets] = useState<Bullet[]>([]);
   const [tips, setTips] = useState<string[]>([]);
   const [isMounted, setIsMounted] = useState(false);
   const [sessionWager, setSessionWager] = useState(0);
@@ -85,7 +94,7 @@ export default function MegaFishingPage() {
           type,
           x: -15,
           y: Math.random() * 60 + 10,
-          speed: Math.random() * 0.12 + 0.04, // "Dheere dheere" speed
+          speed: Math.random() * 0.12 + 0.04,
           direction: 1,
           multiplier,
           emoji
@@ -116,7 +125,6 @@ export default function MegaFishingPage() {
     const y = ((e.clientY - rect.top) / rect.height) * 100;
     setMousePos({ x, y });
 
-    // Calculate rotation for cannon at bottom center (50%, 100%)
     const dx = e.clientX - (rect.left + rect.width / 2);
     const dy = e.clientY - (rect.top + rect.height);
     const angle = Math.atan2(dy, dx) * (180 / Math.PI);
@@ -130,7 +138,27 @@ export default function MegaFishingPage() {
       play('shoot');
       setSessionWager(s => s + betAmount);
 
-      // Animation: Recoil and Flash
+      const rect = containerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+
+      const clickX = ((e.clientX - rect.left) / rect.width) * 100;
+      const clickY = ((e.clientY - rect.top) / rect.height) * 100;
+
+      // Create bullet animation
+      const bulletId = Date.now() + Math.random();
+      const newBullet: Bullet = {
+        id: bulletId,
+        startX: 50,
+        startY: 100,
+        endX: clickX,
+        endY: clickY
+      };
+      setBullets(prev => [...prev, newBullet]);
+      setTimeout(() => {
+        setBullets(prev => prev.filter(b => b.id !== bulletId));
+      }, 300);
+
+      // Recoil and Flash
       setMuzzleFlash(true);
       cannonControls.start({
         y: 30,
@@ -143,12 +171,6 @@ export default function MegaFishingPage() {
       });
       setTimeout(() => setMuzzleFlash(false), 80);
 
-      const rect = containerRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      
-      const clickX = ((e.clientX - rect.left) / rect.width) * 100;
-      const clickY = ((e.clientY - rect.top) / rect.height) * 100;
-
       const hitFish = fishList.find(f => {
         const dx = Math.abs(f.x - clickX);
         const dy = Math.abs(f.y - clickY);
@@ -157,7 +179,6 @@ export default function MegaFishingPage() {
       });
 
       if (hitFish) {
-        // Shooting style payout logic: ammo power increases catch chance
         const baseFactor = hitFish.type === 'boss' ? 12 : 5;
         const successChance = Math.min(95, (betAmount / (hitFish.multiplier * baseFactor)) * 1200);
         
@@ -185,14 +206,13 @@ export default function MegaFishingPage() {
       <WalletHeader />
       
       <main className="p-0 sm:p-4 max-w-full mx-auto space-y-4">
-        {/* Full-Display Game Arena */}
         <div 
           ref={containerRef}
           onMouseMove={handleMouseMove}
           onClick={shoot}
           className="relative w-full h-[calc(100vh-320px)] min-h-[550px] bg-[#001D3D] overflow-hidden cursor-none shadow-[inset_0_0_100px_rgba(0,0,0,0.8)] border-b-4 border-primary/20"
         >
-          {/* Custom Royal Crosshair */}
+          {/* Crosshair */}
           <div 
             className="absolute z-50 pointer-events-none transition-transform duration-75"
             style={{ left: `${mousePos.x}%`, top: `${mousePos.y}%`, transform: 'translate(-50%, -50%)' }}
@@ -217,7 +237,25 @@ export default function MegaFishingPage() {
              )}
           </div>
 
-          {/* HUD Elements */}
+          {/* Bullet Animations */}
+          <AnimatePresence>
+            {bullets.map(bullet => (
+              <motion.div
+                key={bullet.id}
+                initial={{ left: `${bullet.startX}%`, top: `${bullet.startY}%`, scale: 0.5 }}
+                animate={{ left: `${bullet.endX}%`, top: `${bullet.endY}%`, scale: 1.2 }}
+                exit={{ opacity: 0, scale: 2 }}
+                transition={{ duration: 0.2, ease: "linear" }}
+                className="absolute w-4 h-4 z-40 pointer-events-none"
+              >
+                <div className="w-full h-full bg-primary rounded-full shadow-[0_0_15px_rgba(225,185,55,1)] flex items-center justify-center">
+                  <div className="w-1.5 h-1.5 bg-white rounded-full" />
+                </div>
+                <div className="absolute inset-0 bg-primary/40 blur-lg rounded-full animate-pulse" />
+              </motion.div>
+            ))}
+          </AnimatePresence>
+
           <div className="absolute top-6 left-6 right-6 z-20 flex items-center justify-between pointer-events-none">
             <div className="flex items-center gap-4 pointer-events-auto">
               <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); toggleMute(); }} className="text-white/60 hover:text-primary backdrop-blur-3xl bg-black/40 rounded-full border border-white/10 w-12 h-12">
@@ -234,21 +272,9 @@ export default function MegaFishingPage() {
                 </div>
               </div>
             </div>
-
-            <div className="hidden sm:flex items-center gap-4 pointer-events-auto">
-               <div className="frosted-glass border-white/10 px-8 py-3 rounded-2xl flex items-center gap-3">
-                 <Ship className="w-6 h-6 text-primary" />
-                 <div className="flex flex-col">
-                   <span className="text-[10px] font-black text-white tracking-[0.3em] uppercase">Royal Fleet Status</span>
-                   <span className="text-[10px] font-bold text-green-500 uppercase flex items-center gap-1">
-                     <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse" /> Operational
-                   </span>
-                 </div>
-               </div>
-            </div>
           </div>
 
-          {/* Fish Rendering */}
+          {/* Fish */}
           <AnimatePresence>
             {fishList.map(fish => (
               <motion.div
@@ -277,7 +303,7 @@ export default function MegaFishingPage() {
             ))}
           </AnimatePresence>
 
-          {/* Royal Cannon with Aim System */}
+          {/* Cannon */}
           <div className="absolute bottom-0 left-1/2 -translate-x-1/2 z-30 pointer-events-none h-40">
              <motion.div 
                animate={{ rotate: rotation }}
@@ -288,7 +314,6 @@ export default function MegaFishingPage() {
                   animate={cannonControls}
                   className="relative"
                 >
-                  {/* Muzzle Flash */}
                   <AnimatePresence>
                     {muzzleFlash && (
                       <motion.div
@@ -303,27 +328,19 @@ export default function MegaFishingPage() {
                     )}
                   </AnimatePresence>
 
-                  {/* Cannon Barrel */}
                   <div className="w-20 h-48 bg-gradient-to-t from-primary via-primary/90 to-primary-foreground rounded-t-[3rem] border-x-8 border-primary shadow-[0_0_60px_rgba(225,185,55,0.6)] flex items-start justify-center pt-8">
                     <div className="w-10 h-10 bg-black/50 rounded-full border-4 border-white/20 shadow-inner flex items-center justify-center">
                        <Zap className="w-5 h-5 text-primary animate-pulse" />
                     </div>
                   </div>
-                  
-                  {/* Barrel Details */}
-                  <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-1 bg-white/20" />
-                  <div className="absolute inset-x-0 top-1/4 -translate-y-1/2 h-1 bg-white/20" />
                 </motion.div>
              </motion.div>
-             
-             {/* Cannon Base */}
              <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-64 h-24 bg-gradient-to-t from-primary to-transparent rounded-full blur-3xl opacity-20" />
           </div>
 
           <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-black via-black/80 to-transparent pointer-events-none" />
         </div>
 
-        {/* Controls Panel */}
         <div className="px-4 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 frosted-glass p-8 rounded-[3rem] border-white/10 space-y-8 bg-black/50 backdrop-blur-xl">
             <div className="flex flex-col sm:flex-row items-center justify-between gap-8">
@@ -378,17 +395,6 @@ export default function MegaFishingPage() {
                   </motion.div>
                 ))}
               </div>
-            </div>
-            
-            <div className="mt-8 pt-8 border-t border-white/10 flex items-center justify-between">
-               <div className="flex items-center gap-3">
-                 <div className="relative">
-                   <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse shadow-[0_0_15px_rgba(34,197,94,1)]" />
-                   <div className="absolute inset-0 bg-green-500/50 rounded-full animate-ping" />
-                 </div>
-                 <span className="text-[10px] font-black text-white/60 uppercase tracking-widest">Global Fleet Link Active</span>
-               </div>
-               <Anchor className="w-6 h-6 text-primary/40" />
             </div>
           </div>
         </div>
